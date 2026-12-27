@@ -472,12 +472,6 @@ a {
   display: flex;
   justify-content: flex-end;
   gap: 4px;
-  opacity: 0.28;
-}
-
-.doc-row:hover .doc-actions,
-.doc-row:focus-within .doc-actions {
-  opacity: 1;
 }
 
 .ghost-btn,
@@ -488,6 +482,38 @@ a {
   text-decoration: none;
   padding: 4px 6px;
   cursor: pointer;
+}
+
+.doc-title button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.reset-btn {
+  border: 1px solid var(--line);
+  background: var(--white);
+  color: var(--ink);
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.search-input:focus-visible {
+  outline: none;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .ghost-btn:hover,
@@ -518,7 +544,8 @@ a {
   background: var(--white);
   border: 1px solid var(--line);
   display: grid;
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
 }
 
@@ -531,6 +558,7 @@ a {
 .preview-header {
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
   gap: 16px;
 }
 
@@ -606,24 +634,24 @@ a {
 .preview-stage {
   overflow: auto;
   background: #f5f5f4;
-  display: grid;
-  place-items: start center;
   padding: 18px;
 }
 
 .preview-status {
   margin: 36px 0;
   color: var(--muted);
+  text-align: center;
 }
 
 #preview-canvas {
+  display: block;
+  margin: 0 auto;
   background: var(--white);
-  max-width: 100%;
-  height: auto;
 }
 
-.preview-iframe,
-.preview-object {
+.preview-iframe {
+  display: block;
+  margin: 0 auto;
   width: min(100%, 920px);
   height: min(78vh, 980px);
   border: 0;
@@ -631,8 +659,13 @@ a {
 }
 
 @media (max-width: 767px) {
-  .topbar {
-    height: auto;
+  :root {
+    --topbar: 94px;
+  }
+
+  /* 16px evita que o iPhone amplie a página ao tocar na pesquisa. */
+  .search-input {
+    font-size: 16px;
   }
 
   .topbar-inner {
@@ -669,7 +702,7 @@ a {
     border-bottom: 1px solid var(--line);
     background: var(--white);
     position: sticky;
-    top: 98px;
+    top: var(--topbar);
     z-index: 30;
   }
 
@@ -726,7 +759,7 @@ a {
     position: fixed;
     inset: 0 0 0 auto;
     width: min(88vw, 340px);
-    height: 100vh;
+    height: 100dvh;
     z-index: 50;
     background: var(--white);
     border-right: 0;
@@ -782,8 +815,8 @@ a {
     display: block;
   }
 
-  .doc-actions {
-    opacity: 1;
+  .icon-download {
+    padding: 12px 14px;
   }
 
   .ghost-btn {
@@ -793,5 +826,32 @@ a {
   .preview-dialog {
     inset: 0;
     border: 0;
+  }
+
+  .preview-header,
+  .preview-toolbar {
+    padding: 10px 14px;
+  }
+
+  .preview-header h2 {
+    font-size: 16px;
+  }
+
+  .preview-kicker,
+  .preview-keywords {
+    display: none;
+  }
+
+  .preview-toolbar {
+    gap: 8px;
+  }
+
+  .preview-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .preview-stage {
+    padding: 10px;
   }
 }

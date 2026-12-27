@@ -42,6 +42,11 @@ let catalog = [];
 let lastFocus = null;
 let savedScroll = 0;
 
+// Respeita a pasta onde o site for publicado (ex.: /Isptec_lab/ no GitHub Pages).
+function assetUrl(path) {
+  return `${import.meta.env.BASE_URL}${String(path).replace(/^\/+/, "")}`;
+}
+
 const els = {
   counter: document.getElementById("doc-counter"),
   search: document.getElementById("search-input"),
@@ -64,6 +69,8 @@ const els = {
   sort: document.getElementById("sort-select"),
   list: document.getElementById("doc-list"),
   empty: document.getElementById("empty-state"),
+  emptyReset: document.getElementById("empty-reset"),
+  background: document.querySelectorAll(".skip-link, .topbar, .mobile-tools, .workspace"),
   previewRoot: document.getElementById("preview-root"),
   previewBackdrop: document.getElementById("preview-backdrop"),
   previewClose: document.getElementById("preview-close"),
@@ -79,11 +86,16 @@ const els = {
 };
 
 const viewer = createPdfViewer({
+  stage: document.getElementById("preview-stage"),
   canvas: document.getElementById("preview-canvas"),
   iframe: document.getElementById("preview-iframe"),
   statusEl: document.getElementById("preview-status"),
   pageIndicator: document.getElementById("page-indicator"),
   zoomIndicator: document.getElementById("zoom-indicator"),
+  prevButton: els.pagePrev,
+  nextButton: els.pageNext,
+  zoomOutButton: els.zoomOut,
+  zoomInButton: els.zoomIn,
 });
 
 function escapeHtml(value) {
@@ -100,7 +112,10 @@ function countBy(predicate) {
 
 function yearDisplay(item) {
   if (item.year) return item.year;
-  if (item.years_covered?.length) return item.years_covered[item.years_covered.length - 1];
+  if (item.years_covered?.length) {
+    const years = item.years_covered.map(Number);
+    return `${Math.min(...years)}–${Math.max(...years)}`;
+  }
   return "—";
 }
 
@@ -231,9 +246,9 @@ function renderRows(items) {
     .map((item) => {
       const type = shortTypeLabel(item.type);
       return `
-        <article class="doc-row" data-id="${escapeHtml(item.id)}" tabindex="0">
+        <article class="doc-row" data-id="${escapeHtml(item.id)}">
           <div class="doc-main">
-            <p class="doc-title">${escapeHtml(item.title)}</p>
+            <h2 class="doc-title"><button type="button" data-preview="${escapeHtml(item.id)}">${escapeHtml(item.title)}</button></h2>
             <p class="doc-meta">${escapeHtml(metadataLine(item))}</p>
             <p class="doc-meta-mobile">${escapeHtml(type)} · ${escapeHtml(yearDisplay(item))}${item.has_solution ? " · Resolução" : ""}</p>
           </div>
@@ -243,8 +258,8 @@ function renderRows(items) {
           </div>
           <div class="doc-year">${escapeHtml(yearDisplay(item))}</div>
           <div class="doc-actions">
-            <button type="button" class="ghost-btn" data-preview="${escapeHtml(item.id)}">Ver</button>
-            <a class="icon-download" href="${escapeHtml(item.web_file)}" download="${escapeHtml(item.id)}.pdf" aria-label="Descarregar ${escapeHtml(item.title)}">↓</a>
+            <button type="button" class="ghost-btn" data-preview="${escapeHtml(item.id)}" tabindex="-1" aria-hidden="true">Ver</button>
+            <a class="icon-download" href="${escapeHtml(assetUrl(item.web_file))}" download="${escapeHtml(item.id)}.pdf" aria-label="Descarregar ${escapeHtml(item.title)}">↓</a>
           </div>
         </article>
       `;
@@ -278,18 +293,36 @@ function clearFilter(key) {
   applyFilters();
 }
 
+function resetFilters() {
+  Object.assign(state, {
+    query: "",
+    subject: "",
+    type: "",
+    year: "",
+    professor: "",
+    onlySolution: false,
+    includeComplementary: true,
+  });
+  els.search.value = "";
+  applyFilters();
+  els.search.focus();
+}
+
 function openSheet() {
   els.sidebar.classList.add("is-open");
   els.sheetBackdrop.hidden = false;
   document.body.classList.add("sheet-open");
   els.filtersToggle.setAttribute("aria-expanded", "true");
+  els.filtersClose.focus();
 }
 
 function closeSheet() {
+  if (!els.sidebar.classList.contains("is-open")) return;
   els.sidebar.classList.remove("is-open");
   els.sheetBackdrop.hidden = true;
   document.body.classList.remove("sheet-open");
   els.filtersToggle.setAttribute("aria-expanded", "false");
+  els.filtersToggle.focus();
 }
 
 function previewMetaLine(item) {
@@ -307,30 +340,62 @@ function previewMetaLine(item) {
   return bits.join(" · ");
 }
 
-async function openPreview(id) {
-  const item = catalog.find((entry) => entry.id === id);
-  if (!item) return;
-  lastFocus = document.activeElement;
-  savedScroll = window.scrollY;
-  els.previewTitle.textContent = item.title;
-  els.previewMeta.textContent = previewMetaLine(item);
-  els.previewKeywords.textContent = (item.keywords ?? []).join(" · ");
-  els.previewFullscreen.href = item.web_file;
-  els.previewDownload.href = item.web_file;
-  els.previewDownload.setAttribute("download", `${item.id}.pdf`);
-  els.previewRoot.hidden = false;
-  document.body.classList.add("modal-open");
-  els.previewClose.focus();
-  await viewer.open(item.web_file);
+function documentIdFromHash() {
+  return new URLSearchParams(location.hash.slice(1)).get("doc");
+}
+
+// Cada documento tem um endereço próprio (#doc=fis-001), para poder ser
+// partilhado e para o botão "voltar" fechar a pré-visualização.
+function openPreview(id) {
+  history.pushState({ preview: true }, "", `#doc=${encodeURIComponent(id)}`);
+  showPreview(id);
 }
 
 function closePreview() {
   if (els.previewRoot.hidden) return;
+  if (history.state?.preview) {
+    history.back();
+  } else {
+    history.replaceState(null, "", location.pathname + location.search);
+    hidePreview();
+  }
+}
+
+function syncPreviewWithUrl() {
+  const id = documentIdFromHash();
+  if (id && catalog.some((item) => item.id === id)) showPreview(id);
+  else hidePreview();
+}
+
+function showPreview(id) {
+  const item = catalog.find((entry) => entry.id === id);
+  if (!item) return;
+  if (els.previewRoot.hidden) {
+    lastFocus = document.activeElement;
+    savedScroll = window.scrollY;
+  }
+  const url = assetUrl(item.web_file);
+  els.previewTitle.textContent = item.title;
+  els.previewMeta.textContent = previewMetaLine(item);
+  els.previewKeywords.textContent = (item.keywords ?? []).join(" · ");
+  els.previewFullscreen.href = url;
+  els.previewDownload.href = url;
+  els.previewDownload.setAttribute("download", `${item.id}.pdf`);
+  els.previewRoot.hidden = false;
+  document.body.classList.add("modal-open");
+  for (const element of els.background) element.inert = true;
+  els.previewClose.focus();
+  viewer.open(url);
+}
+
+function hidePreview() {
+  if (els.previewRoot.hidden) return;
   viewer.close();
   els.previewRoot.hidden = true;
   document.body.classList.remove("modal-open");
+  for (const element of els.background) element.inert = false;
   window.scrollTo(0, savedScroll);
-  if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
+  if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus({ preventScroll: true });
 }
 
 function bindEvents() {
@@ -399,13 +464,8 @@ function bindEvents() {
     const id = preview?.dataset.preview || row?.dataset.id;
     if (id) openPreview(id);
   });
-  els.list.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    const row = event.target.closest(".doc-row");
-    if (!row) return;
-    event.preventDefault();
-    openPreview(row.dataset.id);
-  });
+  els.emptyReset.addEventListener("click", resetFilters);
+  window.addEventListener("popstate", syncPreviewWithUrl);
   els.previewClose.addEventListener("click", closePreview);
   els.previewBackdrop.addEventListener("click", closePreview);
   els.pagePrev.addEventListener("click", () => viewer.prev());
@@ -416,6 +476,11 @@ function bindEvents() {
     if (event.key === "Escape") {
       closePreview();
       closeSheet();
+    }
+    if (!els.previewRoot.hidden) {
+      if (event.key === "ArrowLeft") viewer.prev();
+      if (event.key === "ArrowRight") viewer.next();
+      return;
     }
     if (event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey) {
       const tag = document.activeElement?.tagName;
@@ -428,7 +493,7 @@ function bindEvents() {
 }
 
 async function init() {
-  const response = await fetch("/data/catalog_web.json");
+  const response = await fetch(assetUrl("data/catalog_web.json"));
   if (!response.ok) throw new Error("Não foi possível carregar o catálogo.");
   const payload = await response.json();
   catalog = (payload.items ?? []).map((item) => ({
@@ -438,8 +503,12 @@ async function init() {
   populateFacets();
   bindEvents();
   applyFilters();
+  if (documentIdFromHash()) syncPreviewWithUrl();
 }
 
 init().catch((error) => {
-  els.list.innerHTML = `<p class="empty-state">${escapeHtml(error.message)}</p>`;
+  console.error(error);
+  els.counter.textContent = "";
+  els.resultCount.textContent = "";
+  els.list.innerHTML = `<p class="empty-state">Não foi possível carregar o catálogo. Verifique a ligação e recarregue a página.</p>`;
 });
