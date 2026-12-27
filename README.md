@@ -8,7 +8,7 @@ Arquivo digital Stage 3 v2 do piloto de Física e Mecânica do ISPTEC. A aplica�
 npm install && npm run dev
 ```
 
-A aplicação fica disponível em `http://localhost:5173`.
+A aplicação fica disponível em `http://localhost:5173`. A página inicial (`Início`) apresenta as estantes por disciplina e as provas recentes; o catálogo completo está em `Arquivo Completo` (`#arquivo`).
 
 ## Produção
 
@@ -24,7 +24,7 @@ npm run preview
 
 Os 54 PDFs já estão incluídos em `public/docs/`. Cada item do catálogo aponta para `/docs/<id>.pdf`.
 
-Cada documento tem um endereço próprio, que pode ser partilhado: `#doc=<id>` (ex.: `#doc=fis-041`).
+Cada documento tem um endereço próprio, que pode ser partilhado: `#doc=<id>` (ex.: `#doc=fis-041`). Abrir esse endereço continua a mostrar o PDF, mesmo com a nova página inicial.
 
 ## Publicação
 

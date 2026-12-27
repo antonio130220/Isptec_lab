@@ -8,6 +8,7 @@ import {
   itemMatchesYear,
   normalizeText,
   sortCatalog,
+  subjectDisplayName,
   yearSortValue,
 } from "../src/search.js";
 
@@ -93,4 +94,19 @@ test("documents covering several years are not listed as undated", () => {
 test("academic years sort by their most recent year", () => {
   assert.equal(yearSortValue({ year: "2025-2026" }), 2026);
   assert.equal(yearSortValue({ year: null }), 0);
+});
+
+test("study shortcut keeps fichas and apontamentos together", () => {
+  const study = filterCatalog(items, {
+    query: "",
+    subject: "",
+    type: "estudo",
+    year: "",
+    professor: "",
+    onlySolution: false,
+    includeComplementary: true,
+  });
+  assert.equal(study.length, 30);
+  assert.ok(study.every((item) => item.type === "ficha" || item.type === "apontamento"));
+  assert.equal(subjectDisplayName("Mecânica"), "Mecânica Geral");
 });

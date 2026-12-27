@@ -2,6 +2,7 @@ const TYPE_LABELS = {
   prova: "Prova",
   ficha: "Ficha de Exercícios",
   apontamento: "Apontamento",
+  estudo: "Apontamentos e exercícios",
 };
 
 const ROMAN_NUMERAL = /^(i{1,3}|iv|v|vi{1,3}|ix|x)$/;
@@ -20,7 +21,17 @@ export function typeLabel(type) {
 
 export function shortTypeLabel(type) {
   if (type === "ficha") return "Ficha";
+  if (type === "estudo") return "Estudo";
   return TYPE_LABELS[type] ?? type;
+}
+
+export function subjectDisplayName(subject) {
+  if (subject === "Mecânica") return "Mecânica Geral";
+  return subject;
+}
+
+export function isStudyMaterial(item) {
+  return item?.type === "ficha" || item?.type === "apontamento";
 }
 
 export function formatFileSize(bytes) {
@@ -101,7 +112,11 @@ export function filterCatalog(items, state) {
   return items.filter((item) => {
     if (!itemMatchesQuery(item, query)) return false;
     if (state.subject && item.subject !== state.subject) return false;
-    if (state.type && item.type !== state.type) return false;
+    if (state.type === "estudo") {
+      if (!isStudyMaterial(item)) return false;
+    } else if (state.type && item.type !== state.type) {
+      return false;
+    }
     if (!itemMatchesYear(item, state.year)) return false;
     if (state.professor && item.professor !== state.professor) return false;
     if (state.onlySolution && !item.has_solution) return false;
