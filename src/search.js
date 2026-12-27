@@ -4,6 +4,8 @@ const TYPE_LABELS = {
   apontamento: "Apontamento",
 };
 
+const ROMAN_NUMERAL = /^(i{1,3}|iv|v|vi{1,3}|ix|x)$/;
+
 export function normalizeText(value) {
   return String(value ?? "")
     .normalize("NFD")
@@ -75,12 +77,19 @@ export function itemMatchesQuery(item, query) {
   const tokens = tokenizeQuery(query);
   if (!tokens.length) return true;
   const blob = item._searchBlob ?? buildSearchBlob(item);
-  return tokens.every((token) => blob.includes(token));
+  // Numerais romanos têm de ser palavra inteira: "Física Geral I" não deve
+  // devolver "Física Geral II" nem qualquer texto que contenha a letra "i".
+  // Depois de "geral" o numeral é o nível da disciplina e tem de vir a seguir.
+  const words = ` ${blob.split(/[^a-z0-9]+/).join(" ")} `;
+  return tokens.every((token, index) => {
+    if (!ROMAN_NUMERAL.test(token)) return blob.includes(token);
+    return words.includes(tokens[index - 1] === "geral" ? ` geral ${token} ` : ` ${token} `);
+  });
 }
 
 export function itemMatchesYear(item, year) {
   if (!year) return true;
-  if (year === "__none__") return !item.year;
+  if (year === "__none__") return !item.year && !item.years_covered?.length;
   if (item.year === year) return true;
   if (Array.isArray(item.years_covered) && item.years_covered.includes(year)) return true;
   if (item.year && String(item.year).includes(year)) return true;
@@ -109,8 +118,7 @@ export function uniqueSorted(values) {
 
 export function yearSortValue(item) {
   if (item.year) {
-    const match = String(item.year).match(/\d{4}/);
-    return match ? Number(match[0]) : 0;
+    return Math.max(0, ...(String(item.year).match(/\d{4}/g) ?? []).map(Number));
   }
   if (Array.isArray(item.years_covered) && item.years_covered.length) {
     return Math.max(...item.years_covered.map((year) => Number(year) || 0));

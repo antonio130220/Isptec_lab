@@ -5,8 +5,10 @@ import {
   buildSearchBlob,
   filterCatalog,
   itemMatchesQuery,
+  itemMatchesYear,
   normalizeText,
   sortCatalog,
+  yearSortValue,
 } from "../src/search.js";
 
 const catalog = JSON.parse(await readFile(new URL("../public/data/catalog_web.json", import.meta.url), "utf8"));
@@ -70,4 +72,25 @@ test("A-Z sort orders titles alphabetically", () => {
   const titles = sorted.map((item) => item.title);
   const expected = [...titles].sort((a, b) => a.localeCompare(b, "pt", { sensitivity: "base" }));
   assert.deepEqual(titles, expected);
+});
+
+test("roman numerals match whole words, not substrings", () => {
+  const subjectsFor = (query) => new Set(items.filter((item) => itemMatchesQuery(item, query)).map((item) => item.subject));
+  assert.deepEqual([...subjectsFor("Física Geral II")], ["Física Geral II"]);
+  assert.deepEqual([...subjectsFor("Física Geral III")], ["Física Geral III"]);
+  assert.ok(!subjectsFor("Física Geral I").has("Física Geral II"));
+  assert.ok(!subjectsFor("Física Geral I").has("Física Geral III"));
+  const level1 = items.filter((item) => item.subject === "Física Geral I");
+  assert.ok(level1.every((item) => itemMatchesQuery(item, "Física Geral I")));
+});
+
+test("documents covering several years are not listed as undated", () => {
+  const item = items.find((entry) => entry.years_covered?.length);
+  assert.equal(itemMatchesYear(item, "__none__"), false);
+  assert.equal(itemMatchesYear(item, "2019"), true);
+});
+
+test("academic years sort by their most recent year", () => {
+  assert.equal(yearSortValue({ year: "2025-2026" }), 2026);
+  assert.equal(yearSortValue({ year: null }), 0);
 });

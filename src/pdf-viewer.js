@@ -3,103 +3,120 @@ import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-export function createPdfViewer({ canvas, iframe, statusEl, pageIndicator, zoomIndicator }) {
-  let pdfDoc = null;
-  let pageNumber = 1;
-  let scale = 1.15;
-  let rendering = false;
-  let pendingPage = null;
-  let currentUrl = "";
+const MAX_BASE_SCALE = 1.15;
+const MIN_ZOOM = 0.5;
+const MAX_ZOOM = 4;
+const ZOOM_STEP = 0.25;
+// O Safari no iOS não desenha canvas acima de ~16,7 milhões de píxeis.
+const MAX_CANVAS_PIXELS = 16_000_000;
 
-  function setStatus(message, visible = true) {
-    statusEl.hidden = !visible;
+export function createPdfViewer({
+  stage,
+  canvas,
+  iframe,
+  statusEl,
+  pageIndicator,
+  zoomIndicator,
+  prevButton,
+  nextButton,
+  zoomOutButton,
+  zoomInButton,
+}) {
+  let pdfDoc = null;
+  let loadingTask = null;
+  let renderTask = null;
+  let pageNumber = 1;
+  let zoom = 1;
+  let currentUrl = "";
+  // Cada abertura/desenho recebe um número; resultados antigos são ignorados.
+  let session = 0;
+  let renderId = 0;
+
+  function setStatus(message) {
+    statusEl.hidden = !message;
     statusEl.textContent = message;
   }
 
   function updateChrome() {
     const total = pdfDoc?.numPages ?? 0;
     pageIndicator.textContent = total ? `Página ${pageNumber} de ${total}` : "Página —";
-    zoomIndicator.textContent = `${Math.round(scale * 100)}%`;
+    zoomIndicator.textContent = `${Math.round(zoom * 100)}%`;
+    prevButton.disabled = !total || pageNumber <= 1;
+    nextButton.disabled = !total || pageNumber >= total;
+    zoomOutButton.disabled = !total || zoom <= MIN_ZOOM;
+    zoomInButton.disabled = !total || zoom >= MAX_ZOOM;
   }
 
-  async function renderPage(num) {
-    if (!pdfDoc) return;
-    rendering = true;
-    const page = await pdfDoc.getPage(num);
-    const viewport = page.getViewport({ scale });
-    const context = canvas.getContext("2d", { alpha: false });
-    const outputScale = window.devicePixelRatio || 1;
+  // Escala que faz a página caber na largura disponível (100% de zoom).
+  function fitScale(page) {
+    const style = getComputedStyle(stage);
+    const available = stage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    return Math.min(MAX_BASE_SCALE, available / page.getViewport({ scale: 1 }).width);
+  }
+
+  async function renderPage() {
+    const id = ++renderId;
+    if (renderTask) {
+      renderTask.cancel();
+      await renderTask.promise.catch(() => {});
+    }
+    if (id !== renderId || !pdfDoc) return;
+
+    const page = await pdfDoc.getPage(pageNumber);
+    if (id !== renderId) return;
+
+    const viewport = page.getViewport({ scale: fitScale(page) * zoom });
+    const outputScale = Math.min(
+      window.devicePixelRatio || 1,
+      Math.sqrt(MAX_CANVAS_PIXELS / (viewport.width * viewport.height)),
+    );
     canvas.width = Math.floor(viewport.width * outputScale);
     canvas.height = Math.floor(viewport.height * outputScale);
     canvas.style.width = `${Math.floor(viewport.width)}px`;
     canvas.style.height = `${Math.floor(viewport.height)}px`;
-    const transform = outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null;
-    await page.render({ canvasContext: context, viewport, transform }).promise;
-    rendering = false;
-    canvas.hidden = false;
-    iframe.hidden = true;
-    setStatus("", false);
-    updateChrome();
-    if (pendingPage !== null) {
-      const next = pendingPage;
-      pendingPage = null;
-      await renderPage(next);
-    }
-  }
 
-  function queueRender(num) {
-    if (rendering) {
-      pendingPage = num;
-      return;
-    }
-    renderPage(num).catch((error) => {
-      rendering = false;
-      showFallback(error);
+    const task = page.render({
+      canvasContext: canvas.getContext("2d", { alpha: false }),
+      viewport,
+      transform: outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null,
     });
+    renderTask = task;
+    try {
+      await task.promise;
+    } catch (error) {
+      if (error?.name === "RenderingCancelledException") return;
+      throw error;
+    } finally {
+      if (renderTask === task) renderTask = null;
+    }
+    if (id !== renderId) return;
+    canvas.hidden = false;
+    setStatus("");
   }
 
-  function showFallback(error) {
+  function showFallback() {
     canvas.hidden = true;
     iframe.hidden = false;
     iframe.src = currentUrl;
-    const reason = error?.message ? ` (${error.message})` : "";
-    setStatus(`A pré-visualização nativa está disponível abaixo. Em alguns telemóveis, use “Abrir em nova aba”.${reason}`);
-    pageIndicator.textContent = "Pré-visualização nativa";
+    setStatus("A mostrar o PDF no leitor do navegador. Se não aparecer, use “Abrir em nova aba”.");
   }
 
-  async function open(url) {
-    currentUrl = url;
-    pdfDoc = null;
-    pageNumber = 1;
-    canvas.hidden = true;
-    iframe.hidden = true;
-    iframe.removeAttribute("src");
-    setStatus("A carregar o PDF…");
+  function refresh() {
     updateChrome();
-
-    try {
-      const response = await fetch(url, { method: "HEAD" });
-      const contentType = response.headers.get("content-type") || "";
-      if (!response.ok || !contentType.includes("pdf")) {
-        throw new Error("O ficheiro PDF ainda não está disponível neste lote.");
-      }
-      pdfDoc = await pdfjsLib.getDocument({ url, withCredentials: false }).promise;
-      await renderPage(pageNumber);
-    } catch (error) {
-      try {
-        const probe = await fetch(url);
-        const probeType = probe.headers.get("content-type") || "";
-        if (!probe.ok || !probeType.includes("pdf")) throw error;
-        showFallback(error);
-      } catch (fallbackError) {
-        canvas.hidden = true;
-        iframe.hidden = true;
-        setStatus(fallbackError.message || "Não foi possível abrir este PDF.");
-      }
-    }
+    const current = session;
+    return renderPage().catch((error) => {
+      if (current !== session) return;
+      console.error(error);
+      showFallback();
+    });
   }
 
   function close() {
+    session += 1;
+    renderId += 1;
+    renderTask?.cancel();
+    loadingTask?.destroy();
+    loadingTask = null;
     pdfDoc = null;
     currentUrl = "";
     canvas.hidden = true;
@@ -107,31 +124,63 @@ export function createPdfViewer({ canvas, iframe, statusEl, pageIndicator, zoomI
     iframe.removeAttribute("src");
   }
 
-  function prev() {
-    if (!pdfDoc || pageNumber <= 1) return;
-    pageNumber -= 1;
-    queueRender(pageNumber);
+  async function open(url) {
+    close();
+    const current = session;
+    currentUrl = url;
+    pageNumber = 1;
+    zoom = 1;
+    stage.scrollTo(0, 0);
+    setStatus("A carregar o PDF…");
+    updateChrome();
+
+    const task = pdfjsLib.getDocument({ url });
+    loadingTask = task;
+    try {
+      const loaded = await task.promise;
+      if (current !== session) return;
+      pdfDoc = loaded;
+    } catch (error) {
+      if (current !== session) return;
+      console.error(error);
+      setStatus("Não foi possível abrir este PDF. Verifique a ligação e tente novamente.");
+      return;
+    }
+    await refresh();
   }
 
-  function next() {
-    if (!pdfDoc || pageNumber >= pdfDoc.numPages) return;
-    pageNumber += 1;
-    queueRender(pageNumber);
+  function goTo(number) {
+    if (!pdfDoc || number < 1 || number > pdfDoc.numPages) return;
+    pageNumber = number;
+    stage.scrollTo(0, 0);
+    refresh();
   }
 
-  function zoomIn() {
-    scale = Math.min(2.4, Number((scale + 0.15).toFixed(2)));
-    if (pdfDoc) queueRender(pageNumber);
-    else updateChrome();
+  function setZoom(value) {
+    if (!pdfDoc) return;
+    zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value));
+    refresh();
   }
 
-  function zoomOut() {
-    scale = Math.max(0.7, Number((scale - 0.15).toFixed(2)));
-    if (pdfDoc) queueRender(pageNumber);
-    else updateChrome();
-  }
+  let resizeTimer = 0;
+  let lastWidth = window.innerWidth;
+  window.addEventListener("resize", () => {
+    if (window.innerWidth === lastWidth) return;
+    lastWidth = window.innerWidth;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (pdfDoc && iframe.hidden) refresh();
+    }, 150);
+  });
 
   updateChrome();
 
-  return { open, close, prev, next, zoomIn, zoomOut };
+  return {
+    open,
+    close,
+    prev: () => goTo(pageNumber - 1),
+    next: () => goTo(pageNumber + 1),
+    zoomIn: () => setZoom(zoom + ZOOM_STEP),
+    zoomOut: () => setZoom(zoom - ZOOM_STEP),
+  };
 }
