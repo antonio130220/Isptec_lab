@@ -3,29 +3,41 @@ import {
   complementaryInstitution,
   filterCatalog,
   formatFileSize,
+  isStudyMaterial,
   sortCatalog,
   shortTypeLabel,
+  subjectDisplayName,
   typeLabel,
   uniqueSorted,
   yearLabel,
   buildSearchBlob,
 } from "./search.js";
 import { createPdfViewer } from "./pdf-viewer.js";
+import { hashForDoc, hashForView, parseLocationHash } from "./nav.js";
 
 const SUBJECT_ORDER = [
   "Física Geral I",
+  "Física Geral II",
   "Física Geral III",
   "Mecânica",
-  "Física Geral II",
   "Física Geral",
 ];
 
 const TYPE_ORDER = [
   { value: "", label: "Todos" },
   { value: "prova", label: "Provas" },
+  { value: "estudo", label: "Estudo" },
   { value: "ficha", label: "Fichas" },
   { value: "apontamento", label: "Apontamentos" },
 ];
+
+const SUBJECT_BLURBS = {
+  "Física Geral I": "Mecânica clássica, leis de Newton, energia e rotações.",
+  "Física Geral II": "Oscilações, ondas, electricidade e magnetismo.",
+  "Física Geral III": "Óptica, física moderna e exames de fecho de ciclo.",
+  Mecânica: "Estática, treliças, centroides e equilíbrio de estruturas.",
+  "Física Geral": "Material de preparação e exercícios transversais.",
+};
 
 const state = {
   query: "",
@@ -39,19 +51,23 @@ const state = {
 };
 
 let catalog = [];
+let view = "inicio";
 let lastFocus = null;
 let savedScroll = 0;
 
-// Respeita a pasta onde o site for publicado (ex.: /Isptec_lab/ no GitHub Pages).
 function assetUrl(path) {
   return `${import.meta.env.BASE_URL}${String(path).replace(/^\/+/, "")}`;
 }
 
 const els = {
-  counter: document.getElementById("doc-counter"),
   search: document.getElementById("search-input"),
   searchClear: document.getElementById("search-clear"),
   searchShortcut: document.getElementById("search-shortcut"),
+  heroSearch: document.getElementById("hero-search"),
+  heroForm: document.getElementById("hero-search-form"),
+  heroStats: document.getElementById("hero-stats"),
+  subjectShelves: document.getElementById("subject-shelves"),
+  featuredShelf: document.getElementById("featured-shelf"),
   subjectStrip: document.getElementById("subject-strip"),
   facetSubjects: document.getElementById("facet-subjects"),
   facetTypes: document.getElementById("facet-types"),
@@ -70,7 +86,12 @@ const els = {
   list: document.getElementById("doc-list"),
   empty: document.getElementById("empty-state"),
   emptyReset: document.getElementById("empty-reset"),
-  background: document.querySelectorAll(".skip-link, .topbar, .mobile-tools, .workspace"),
+  home: document.getElementById("home-view"),
+  archive: document.getElementById("archive-view"),
+  mobileTools: document.getElementById("mobile-tools"),
+  background: document.querySelectorAll(
+    ".skip-link, .topbar, .mobile-nav, .home, .mobile-tools, .workspace, .site-footer",
+  ),
   previewRoot: document.getElementById("preview-root"),
   previewBackdrop: document.getElementById("preview-backdrop"),
   previewClose: document.getElementById("preview-close"),
@@ -119,10 +140,15 @@ function yearDisplay(item) {
   return "—";
 }
 
+function coverTypeLabel(type) {
+  if (type === "apontamento") return "Notas";
+  return shortTypeLabel(type);
+}
+
 function metadataLine(item) {
   const pages = item.page_count === 1 ? "1 pág." : `${item.page_count} págs.`;
   const bits = [
-    item.subject,
+    subjectDisplayName(item.subject),
     item.professor ? `Prof. ${item.professor}` : null,
     item.exam_phase,
     pages,
@@ -132,12 +158,39 @@ function metadataLine(item) {
   return bits.join(" · ");
 }
 
+function spineHeight(item, index) {
+  const pages = Number(item.page_count) || 8;
+  const base = 58 + Math.min(52, Math.round(Math.log2(pages + 1) * 10));
+  return `${base + ((index * 7) % 11)}px`;
+}
+
+function currentSearchField() {
+  return view === "inicio" ? els.heroSearch : els.search;
+}
+
+function syncSearchFields(value) {
+  if (els.search.value !== value) els.search.value = value;
+  if (els.heroSearch.value !== value) els.heroSearch.value = value;
+}
+
+function updatePlaceholders() {
+  const mobile = window.matchMedia("(max-width: 767px)").matches;
+  const headerPlaceholder = mobile
+    ? "Pesquisar o arquivo…"
+    : "Pesquisar o arquivo…";
+  const heroPlaceholder = mobile
+    ? "Disciplina, professor, ano ou prova…"
+    : "Pesquisar por disciplina, professor, ano ou título da prova…";
+  els.search.placeholder = headerPlaceholder;
+  els.heroSearch.placeholder = heroPlaceholder;
+}
+
 function populateFacets() {
   const subjects = [
     { value: "", label: "Todas", count: catalog.length },
     ...SUBJECT_ORDER.filter((subject) => catalog.some((item) => item.subject === subject)).map((subject) => ({
       value: subject,
-      label: subject,
+      label: subjectDisplayName(subject),
       count: countBy((item) => item.subject === subject),
     })),
   ];
@@ -157,14 +210,25 @@ function populateFacets() {
     .map(
       (subject) => `
         <button type="button" class="subject-pill" data-subject="${escapeHtml(subject.value)}">
-          ${escapeHtml(subject.label === "Todas" ? "Todas" : subject.label.replace("Física ", ""))}
+          ${escapeHtml(
+            subject.label === "Todas"
+              ? "Todas"
+              : subject.value === "Física Geral"
+                ? "Prep."
+                : subject.label.replace("Física ", "").replace("Mecânica Geral", "Mec."),
+          )}
         </button>
       `,
     )
     .join("");
 
   els.facetTypes.innerHTML = TYPE_ORDER.map((type) => {
-    const count = type.value ? countBy((item) => item.type === type.value) : catalog.length;
+    const count =
+      type.value === "estudo"
+        ? countBy((item) => isStudyMaterial(item))
+        : type.value
+          ? countBy((item) => item.type === type.value)
+          : catalog.length;
     return `
       <button type="button" class="facet-item" data-type="${escapeHtml(type.value)}">
         <span>${escapeHtml(type.label)}</span>
@@ -190,10 +254,70 @@ function populateFacets() {
   }
 }
 
+function renderHomepage() {
+  const provas = countBy((item) => item.type === "prova");
+  const estudo = countBy((item) => isStudyMaterial(item));
+  els.heroStats.textContent = `${catalog.length} documentos · ${provas} provas e exames · ${estudo} apontamentos e exercícios`;
+
+  els.subjectShelves.innerHTML = SUBJECT_ORDER.filter((subject) => catalog.some((item) => item.subject === subject))
+    .map((subject) => {
+      const items = catalog.filter((item) => item.subject === subject);
+      const provaCount = items.filter((item) => item.type === "prova").length;
+      const studyCount = items.filter((item) => isStudyMaterial(item)).length;
+      const spines = sortCatalog(items, "recent")
+        .slice(0, 10)
+        .map(
+          (item, index) =>
+            `<span class="shelf-spine ${escapeHtml(item.type)}" style="height:${spineHeight(item, index)}"></span>`,
+        )
+        .join("");
+      return `
+        <button type="button" class="subject-shelf" data-open-subject="${escapeHtml(subject)}">
+          <span class="shelf-case"><span class="shelf-spines">${spines}</span><span class="shelf-board"></span></span>
+          <span class="shelf-copy">
+            <h3>${escapeHtml(subjectDisplayName(subject))}</h3>
+            <p>${escapeHtml(SUBJECT_BLURBS[subject] ?? "")}</p>
+            <span class="shelf-counts">
+              <span>${items.length} documentos</span>
+              <span>${provaCount} provas</span>
+              <span>${studyCount} de estudo</span>
+            </span>
+          </span>
+        </button>
+      `;
+    })
+    .join("");
+
+  const featured = sortCatalog(
+    catalog.filter((item) => item.type === "prova"),
+    "recent",
+  ).slice(0, 8);
+
+  els.featuredShelf.innerHTML = featured
+    .map((item) => {
+      const professor = item.professor ? `Prof. ${item.professor}` : "Professor não indicado";
+      return `
+        <button type="button" class="booklet ${escapeHtml(item.type)}" data-preview="${escapeHtml(item.id)}">
+          <span class="booklet-spine" aria-hidden="true"></span>
+          <span class="booklet-cover">
+            <span class="booklet-type">${escapeHtml(shortTypeLabel(item.type))}</span>
+            <span class="booklet-title">${escapeHtml(item.title)}</span>
+            <span class="booklet-meta">${escapeHtml(subjectDisplayName(item.subject))}<br>${escapeHtml(professor)}<br>${escapeHtml(yearDisplay(item))}</span>
+          </span>
+        </button>
+      `;
+    })
+    .join("");
+
+  if (!document.querySelector(".featured-board")) {
+    els.featuredShelf.insertAdjacentHTML("afterend", `<div class="featured-board" aria-hidden="true"></div>`);
+  }
+}
+
 function activeFilters() {
   const chips = [];
   if (state.query) chips.push({ key: "query", label: `“${state.query}”` });
-  if (state.subject) chips.push({ key: "subject", label: state.subject });
+  if (state.subject) chips.push({ key: "subject", label: subjectDisplayName(state.subject) });
   if (state.type) chips.push({ key: "type", label: typeLabel(state.type) });
   if (state.year) chips.push({ key: "year", label: state.year === "__none__" ? "Sem data" : state.year });
   if (state.professor) chips.push({ key: "professor", label: state.professor });
@@ -209,6 +333,7 @@ function syncControls() {
   els.complementary.checked = state.includeComplementary;
   els.professor.value = state.professor;
   els.sort.value = state.sort;
+  syncSearchFields(state.query);
 
   for (const button of document.querySelectorAll("[data-subject]")) {
     button.classList.toggle("is-active", button.dataset.subject === state.subject);
@@ -218,6 +343,16 @@ function syncControls() {
   }
   for (const button of document.querySelectorAll("[data-year]")) {
     button.classList.toggle("is-active", button.dataset.year === state.year);
+  }
+  for (const button of document.querySelectorAll("[data-nav]")) {
+    if (button.dataset.nav === "inicio") {
+      button.classList.toggle("is-active", view === "inicio");
+    } else if (button.dataset.nav === "arquivo") {
+      button.classList.toggle("is-active", view === "arquivo" && !state.type);
+    }
+  }
+  for (const button of document.querySelectorAll("[data-shortcut]")) {
+    button.classList.toggle("is-active", view === "arquivo" && state.type === button.dataset.shortcut);
   }
 
   const chips = activeFilters();
@@ -241,25 +376,31 @@ function currentResults() {
   );
 }
 
-function renderRows(items) {
+function renderCards(items) {
   els.list.innerHTML = items
     .map((item) => {
       const type = shortTypeLabel(item.type);
       return `
-        <article class="doc-row" data-id="${escapeHtml(item.id)}">
+        <article class="doc-card" data-id="${escapeHtml(item.id)}">
+          <button type="button" class="doc-cover ${escapeHtml(item.type)}" data-preview="${escapeHtml(item.id)}" aria-label="Abrir ${escapeHtml(item.title)}">
+            <span class="cover-spine" aria-hidden="true"></span>
+            <span class="cover-face">
+              <span class="cover-kicker">${escapeHtml(coverTypeLabel(item.type))}</span>
+              <span class="cover-year">${escapeHtml(yearDisplay(item))}</span>
+            </span>
+          </button>
           <div class="doc-main">
             <h2 class="doc-title"><button type="button" data-preview="${escapeHtml(item.id)}">${escapeHtml(item.title)}</button></h2>
             <p class="doc-meta">${escapeHtml(metadataLine(item))}</p>
-            <p class="doc-meta-mobile">${escapeHtml(type)} · ${escapeHtml(yearDisplay(item))}${item.has_solution ? " · Resolução" : ""}</p>
+            <div class="doc-tags">
+              <span class="type-line"><span class="type-dot ${escapeHtml(item.type)}"></span>${escapeHtml(type)}</span>
+              <span class="year-pill">${escapeHtml(yearDisplay(item))}</span>
+              ${item.has_solution ? `<span class="solution-note">Com resolução</span>` : ""}
+            </div>
           </div>
-          <div class="doc-type">
-            <span class="type-line"><span class="type-dot ${escapeHtml(item.type)}"></span>${escapeHtml(type)}</span>
-            ${item.has_solution ? `<span class="solution-note">✓ Resolução</span>` : ""}
-          </div>
-          <div class="doc-year">${escapeHtml(yearDisplay(item))}</div>
           <div class="doc-actions">
-            <button type="button" class="ghost-btn" data-preview="${escapeHtml(item.id)}" tabindex="-1" aria-hidden="true">Ver</button>
-            <a class="icon-download" href="${escapeHtml(assetUrl(item.web_file))}" download="${escapeHtml(item.id)}.pdf" aria-label="Descarregar ${escapeHtml(item.title)}">↓</a>
+            <button type="button" class="ghost-btn" data-preview="${escapeHtml(item.id)}">Abrir</button>
+            <a class="icon-download" href="${escapeHtml(assetUrl(item.web_file))}" download="${escapeHtml(item.id)}.pdf" aria-label="Descarregar ${escapeHtml(item.title)}">Descarregar</a>
           </div>
         </article>
       `;
@@ -269,20 +410,45 @@ function renderRows(items) {
 
 function applyFilters() {
   const results = currentResults();
-  renderRows(results);
+  renderCards(results);
   els.empty.hidden = results.length > 0;
   els.list.hidden = results.length === 0;
-  els.counter.textContent =
-    results.length === catalog.length ? `${catalog.length} documentos` : `${results.length} de ${catalog.length}`;
   els.resultCount.textContent =
     results.length === catalog.length ? `${catalog.length} documentos` : `${results.length} de ${catalog.length}`;
   syncControls();
 }
 
+function setView(next, { updateHistory = false, replace = false } = {}) {
+  view = next === "arquivo" ? "arquivo" : "inicio";
+  document.body.dataset.view = view;
+  els.home.hidden = view !== "inicio";
+  els.archive.hidden = view !== "arquivo";
+  els.mobileTools.hidden = view !== "arquivo";
+  if (updateHistory) {
+    const hash = hashForView(view);
+    const url = `${location.pathname}${location.search}${hash}`;
+    if (replace) history.replaceState({ view }, "", url);
+    else history.pushState({ view }, "", url);
+  }
+  syncControls();
+}
+
+function openArchive(overrides = {}, { replace = false } = {}) {
+  Object.assign(state, overrides);
+  setView("arquivo", { updateHistory: true, replace });
+  applyFilters();
+  window.scrollTo(0, 0);
+}
+
+function openHome({ replace = false } = {}) {
+  setView("inicio", { updateHistory: true, replace });
+  window.scrollTo(0, 0);
+}
+
 function clearFilter(key) {
   if (key === "query") {
     state.query = "";
-    els.search.value = "";
+    syncSearchFields("");
   } else if (key === "onlySolution") {
     state.onlySolution = false;
   } else if (key === "includeComplementary") {
@@ -303,9 +469,9 @@ function resetFilters() {
     onlySolution: false,
     includeComplementary: true,
   });
-  els.search.value = "";
+  syncSearchFields("");
   applyFilters();
-  els.search.focus();
+  currentSearchField().focus();
 }
 
 function openSheet() {
@@ -328,7 +494,7 @@ function closeSheet() {
 function previewMetaLine(item) {
   const bits = [
     typeLabel(item.type),
-    item.subject,
+    subjectDisplayName(item.subject),
     yearLabel(item),
     item.professor ? `Prof. ${item.professor}` : "Professor não indicado",
     item.exam_phase,
@@ -341,13 +507,11 @@ function previewMetaLine(item) {
 }
 
 function documentIdFromHash() {
-  return new URLSearchParams(location.hash.slice(1)).get("doc");
+  return parseLocationHash(location.hash).docId;
 }
 
-// Cada documento tem um endereço próprio (#doc=fis-001), para poder ser
-// partilhado e para o botão "voltar" fechar a pré-visualização.
 function openPreview(id) {
-  history.pushState({ preview: true }, "", `#doc=${encodeURIComponent(id)}`);
+  history.pushState({ preview: true, view }, "", hashForDoc(id));
   showPreview(id);
 }
 
@@ -356,15 +520,18 @@ function closePreview() {
   if (history.state?.preview) {
     history.back();
   } else {
-    history.replaceState(null, "", location.pathname + location.search);
+    history.replaceState({ view }, "", `${location.pathname}${location.search}${hashForView(view)}`);
     hidePreview();
   }
 }
 
-function syncPreviewWithUrl() {
-  const id = documentIdFromHash();
-  if (id && catalog.some((item) => item.id === id)) showPreview(id);
+function syncFromUrl() {
+  const parsed = parseLocationHash(location.hash);
+  if (parsed.view) setView(parsed.view);
+  if (parsed.docId && catalog.some((item) => item.id === parsed.docId)) showPreview(parsed.docId);
   else hidePreview();
+  if (view === "arquivo") applyFilters();
+  else syncControls();
 }
 
 function showPreview(id) {
@@ -398,6 +565,12 @@ function hidePreview() {
   if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus({ preventScroll: true });
 }
 
+function submitSearch(query) {
+  state.query = query.trim();
+  syncSearchFields(state.query);
+  openArchive();
+}
+
 function bindEvents() {
   els.search.addEventListener("input", () => {
     state.query = els.search.value;
@@ -405,9 +578,13 @@ function bindEvents() {
   });
   els.searchClear.addEventListener("click", () => {
     state.query = "";
-    els.search.value = "";
+    syncSearchFields("");
     els.search.focus();
     applyFilters();
+  });
+  els.heroForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitSearch(els.heroSearch.value);
   });
   els.professor.addEventListener("change", () => {
     state.professor = els.professor.value;
@@ -460,12 +637,48 @@ function bindEvents() {
   els.list.addEventListener("click", (event) => {
     if (event.target.closest(".icon-download")) return;
     const preview = event.target.closest("[data-preview]");
-    const row = event.target.closest(".doc-row");
-    const id = preview?.dataset.preview || row?.dataset.id;
+    const card = event.target.closest(".doc-card");
+    const id = preview?.dataset.preview || card?.dataset.id;
     if (id) openPreview(id);
   });
+  els.featuredShelf.addEventListener("click", (event) => {
+    const preview = event.target.closest("[data-preview]");
+    if (preview) openPreview(preview.dataset.preview);
+  });
+  els.subjectShelves.addEventListener("click", (event) => {
+    const shelf = event.target.closest("[data-open-subject]");
+    if (!shelf) return;
+    openArchive({
+      query: "",
+      subject: shelf.dataset.openSubject,
+      type: "",
+      year: "",
+      professor: "",
+      onlySolution: false,
+    });
+  });
+  document.addEventListener("click", (event) => {
+    const nav = event.target.closest("[data-nav]");
+    if (nav) {
+      event.preventDefault();
+      if (nav.dataset.nav === "inicio") openHome();
+      else openArchive({ type: "", query: state.query });
+      return;
+    }
+    const shortcut = event.target.closest("[data-shortcut]");
+    if (!shortcut) return;
+    openArchive({
+      query: "",
+      subject: "",
+      type: shortcut.dataset.shortcut,
+      year: "",
+      professor: "",
+      onlySolution: false,
+    });
+  });
   els.emptyReset.addEventListener("click", resetFilters);
-  window.addEventListener("popstate", syncPreviewWithUrl);
+  window.addEventListener("popstate", syncFromUrl);
+  window.addEventListener("resize", updatePlaceholders);
   els.previewClose.addEventListener("click", closePreview);
   els.previewBackdrop.addEventListener("click", closePreview);
   els.pagePrev.addEventListener("click", () => viewer.prev());
@@ -486,7 +699,7 @@ function bindEvents() {
       const tag = document.activeElement?.tagName;
       if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
         event.preventDefault();
-        els.search.focus();
+        currentSearchField().focus();
       }
     }
   });
@@ -500,15 +713,19 @@ async function init() {
     ...item,
     _searchBlob: buildSearchBlob(item),
   }));
+  updatePlaceholders();
   populateFacets();
+  renderHomepage();
   bindEvents();
   applyFilters();
-  if (documentIdFromHash()) syncPreviewWithUrl();
+  const parsed = parseLocationHash(location.hash);
+  if (parsed.view) setView(parsed.view, { updateHistory: true, replace: true });
+  else setView("inicio", { updateHistory: !parsed.docId, replace: true });
+  if (parsed.docId) syncFromUrl();
 }
 
 init().catch((error) => {
   console.error(error);
-  els.counter.textContent = "";
   els.resultCount.textContent = "";
   els.list.innerHTML = `<p class="empty-state">Não foi possível carregar o catálogo. Verifique a ligação e recarregue a página.</p>`;
 });
