@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#FFFFFF" />
+    <meta
+      name="description"
+      content="Biblioteca Académica ISPTEC — arquivo digital de Física e Mecânica para estudantes de engenharia."
+    />
+    <title>Biblioteca Académica · ISPTEC — Física</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#resultados">Saltar para o catálogo</a>
+
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-rule" aria-hidden="true"></span>
+          <div class="brand-copy">
+            <strong class="brand-desktop">Biblioteca Académica</strong>
+            <strong class="brand-mobile">Biblioteca · ISPTEC</strong>
+            <span class="brand-sub">ISPTEC · Física</span>
+          </div>
+        </div>
+
+        <div class="search-shell">
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6" />
+            <path d="M16.2 16.2 20.5 20.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+          <label class="sr-only" for="search-input">Pesquisar no arquivo</label>
+          <input
+            id="search-input"
+            class="search-input"
+            type="search"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Pesquisar por título, disciplina, professor, ano ou tema…"
+          />
+          <kbd class="search-hint" id="search-shortcut">/</kbd>
+          <button type="button" class="search-clear" id="search-clear" hidden aria-label="Limpar pesquisa">×</button>
+        </div>
+
+        <p class="doc-counter" id="doc-counter">54 documentos</p>
+      </div>
+    </header>
+
+    <div class="mobile-tools">
+      <div class="subject-strip" id="subject-strip" aria-label="Disciplinas"></div>
+      <button type="button" class="filters-trigger" id="filters-toggle" aria-expanded="false" aria-controls="facet-sidebar">
+        Filtros
+        <span class="filters-dot" id="filters-count" hidden>0</span>
+      </button>
+    </div>
+
+    <div class="workspace">
+      <aside class="facet-sidebar" id="facet-sidebar" aria-label="Filtros do arquivo">
+        <div class="sheet-head">
+          <p>Filtros</p>
+          <button type="button" class="sheet-close" id="filters-close">Fechar</button>
+        </div>
+
+        <section class="facet">
+          <h2>Disciplinas</h2>
+          <div class="facet-list" id="facet-subjects"></div>
+        </section>
+
+        <section class="facet">
+          <h2>Tipo</h2>
+          <div class="facet-list" id="facet-types"></div>
+        </section>
+
+        <section class="facet">
+          <h2>Ano</h2>
+          <div class="year-grid" id="facet-years"></div>
+        </section>
+
+        <section class="facet">
+          <h2>Professor</h2>
+          <label class="sr-only" for="filter-professor">Professor</label>
+          <select id="filter-professor" class="facet-select">
+            <option value="">Todos</option>
+          </select>
+        </section>
+
+        <section class="facet">
+          <h2>Opções</h2>
+          <label class="facet-toggle">
+            <input type="checkbox" id="filter-solution" />
+            <span>Só com resolução</span>
+          </label>
+          <label class="facet-toggle">
+            <input type="checkbox" id="filter-complementary" checked />
+            <span>Material complementar</span>
+          </label>
+        </section>
+      </aside>
+      <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
+
+      <main class="catalog" id="resultados">
+        <div class="catalog-toolbar">
+          <div class="active-filters" id="active-filters" hidden></div>
+          <div class="catalog-tools">
+            <p class="result-count" id="result-count">54 documentos</p>
+            <label class="sort-label">
+              <span class="sr-only">Ordenar</span>
+              <select id="sort-select">
+                <option value="recent">Mais recentes</option>
+                <option value="alpha">A–Z</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="table-head" aria-hidden="true">
+          <span>Documento</span>
+          <span>Tipo</span>
+          <span>Ano</span>
+          <span>Ações</span>
+        </div>
+
+        <div class="doc-list" id="doc-list"></div>
+        <div class="empty-state" id="empty-state" hidden>
+          <p>Nenhum documento corresponde a esta pesquisa.</p>
+        </div>
+      </main>
+    </div>
+
+    <div class="preview-root" id="preview-root" hidden>
+      <div class="preview-backdrop" id="preview-backdrop"></div>
+      <div class="preview-dialog" role="dialog" aria-modal="true" aria-labelledby="preview-title" id="preview-dialog">
+        <header class="preview-header">
+          <div>
+            <p class="preview-kicker">Arquivo · Física</p>
+            <h2 id="preview-title"></h2>
+            <p class="preview-meta" id="preview-meta"></p>
+            <p class="preview-keywords" id="preview-keywords"></p>
+          </div>
+          <button type="button" class="preview-close" id="preview-close" aria-label="Fechar pré-visualização">Fechar</button>
+        </header>
+        <div class="preview-toolbar">
+          <div class="pager">
+            <button type="button" id="page-prev">Anterior</button>
+            <span id="page-indicator">Página 1</span>
+            <button type="button" id="page-next">Seguinte</button>
+          </div>
+          <div class="zoomer">
+            <button type="button" id="zoom-out" aria-label="Reduzir zoom">−</button>
+            <span id="zoom-indicator">100%</span>
+            <button type="button" id="zoom-in" aria-label="Aumentar zoom">+</button>
+          </div>
+          <div class="preview-actions">
+            <a class="text-link" id="preview-fullscreen" target="_blank" rel="noopener">Abrir em nova aba</a>
+            <a class="download-cta" id="preview-download" download>Descarregar PDF</a>
+          </div>
+        </div>
+        <div class="preview-stage" id="preview-stage">
+          <p class="preview-status" id="preview-status">A carregar o PDF…</p>
+          <canvas id="preview-canvas" hidden></canvas>
+          <iframe id="preview-iframe" class="preview-iframe" title="Pré-visualização do PDF" hidden></iframe>
+          <object id="preview-object" class="preview-object" type="application/pdf" hidden></object>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
