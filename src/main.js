@@ -22,6 +22,7 @@ import {
   orderedSubjects,
   subjectShortName,
 } from "./preview.js";
+import { downloadFromUrl, resolveDocUrl } from "./docs-url.js";
 
 const TYPE_ORDER = [
   { value: "", label: "Todos" },
@@ -51,28 +52,18 @@ function assetUrl(path) {
   return `${import.meta.env.BASE_URL}${String(path).replace(/^\/+/, "")}`;
 }
 
-let docsPrefix = "docs";
-
-function documentFileName(item) {
-  return String(item?.web_file ?? "").split("/").pop();
-}
-
 function documentUrl(item) {
-  const file = documentFileName(item);
-  if (docsPrefix === "docs") return assetUrl(item.web_file);
-  return assetUrl(`${docsPrefix}/${file}`);
+  return resolveDocUrl(item?.web_file);
 }
 
-async function detectDocsPrefix() {
-  const sample = catalog[0];
-  if (!sample) return;
-  const file = documentFileName(sample);
-  try {
-    const response = await fetch(assetUrl(`__cursor/assets/docs/${file}`), { method: "HEAD" });
-    if (response.ok) docsPrefix = "__cursor/assets/docs";
-  } catch {
-    docsPrefix = "docs";
-  }
+async function handleDownloadClick(event) {
+  const link = event.target.closest("a[download]");
+  if (!link) return;
+  const url = link.getAttribute("href");
+  const filename = link.getAttribute("download") || "";
+  if (!url) return;
+  event.preventDefault();
+  await downloadFromUrl(url, filename);
 }
 
 const els = {
@@ -674,7 +665,10 @@ function bindEvents() {
   els.filtersClose.addEventListener("click", closeSheet);
   els.sheetBackdrop.addEventListener("click", closeSheet);
   els.list.addEventListener("click", (event) => {
-    if (event.target.closest(".icon-download")) return;
+    if (event.target.closest(".icon-download")) {
+      handleDownloadClick(event);
+      return;
+    }
     const preview = event.target.closest("[data-preview]");
     const card = event.target.closest(".doc-card");
     const id = preview?.dataset.preview || card?.dataset.id;
@@ -720,6 +714,10 @@ function bindEvents() {
   window.addEventListener("resize", updatePlaceholders);
   els.previewClose.addEventListener("click", closePreview);
   els.previewBackdrop.addEventListener("click", closePreview);
+  els.previewDownload.addEventListener("click", handleDownloadClick);
+  els.previewRoot.addEventListener("click", (event) => {
+    if (event.target.closest(".original-card a[download]")) handleDownloadClick(event);
+  });
   els.pagePrev.addEventListener("click", () => viewer.prev());
   els.pageNext.addEventListener("click", () => viewer.next());
   els.zoomIn.addEventListener("click", () => viewer.zoomIn());
@@ -752,7 +750,6 @@ async function init() {
     ...item,
     _searchBlob: buildSearchBlob(item),
   }));
-  await detectDocsPrefix();
   updatePlaceholders();
   populateFacets();
   renderHomepage();
