@@ -66,7 +66,7 @@ test("combined filters keep complementary toggle and solution flag", () => {
     includeComplementary: true,
   });
   assert.equal(withComplementary.length, 233);
-  assert.equal(withoutComplementary.length, 203);
+  assert.equal(withoutComplementary.length, 196);
   assert.ok(solved.every((item) => item.has_solution && item.professor === "Waldik Jaime"));
 });
 
@@ -143,4 +143,21 @@ test("new subjects are filterable and ordered after the physics core", () => {
   assert.equal(eletro.length, 38);
   assert.equal(alga.length, 10);
   assert.equal(subjectDisplayName("Álgebra Linear e Geometria Analítica (ALGA)"), "ALGA");
+});
+
+test("search finds ALGA P1/P2 by both Waldik and Waldick spellings and by notes text", () => {
+  const alga = items.find((item) => item.id === "alga-009");
+  assert.ok(alga, "alga-009 missing");
+  assert.equal(alga.professor, "Waldik Jaime");
+  assert.ok(items.filter((item) => itemMatchesQuery(item, "Waldick Jaime")).some((item) => item.id === "alga-009"));
+  assert.ok(items.filter((item) => itemMatchesQuery(item, "Waldik Jaime")).some((item) => item.id === "alga-009"));
+
+  // Distinctive phrase that lives in notes, not in the title.
+  const phrase = "tetraedro";
+  assert.ok(alga.notes.toLowerCase().includes(phrase));
+  assert.ok(!String(alga.title).toLowerCase().includes(phrase));
+  const notesOnly = { ...alga, keywords: [], title: alga.title, _searchBlob: undefined };
+  // Rebuild blob after dropping keywords so the match must come from notes.
+  notesOnly._searchBlob = buildSearchBlob(notesOnly);
+  assert.ok(itemMatchesQuery(notesOnly, phrase));
 });
