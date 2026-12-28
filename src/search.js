@@ -35,7 +35,6 @@ const SUBJECT_DISPLAY = {
   "Metodologia de Investigação Científica (MIC)": "MIC",
   "Português e Comunicação": "Português",
   "Filosofia e Sociedade": "Filosofia",
-  "Outras Provas e Exames": "Outras Provas",
 };
 
 export function subjectDisplayName(subject) {

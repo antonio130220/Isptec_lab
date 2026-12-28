@@ -20,7 +20,6 @@ export const SUBJECT_ORDER = [
   "Português e Comunicação",
   "Filosofia e Sociedade",
   "Exames de Admissão",
-  "Outras Provas e Exames",
 ];
 
 export const SUBJECT_BLURBS = {
@@ -42,7 +41,6 @@ export const SUBJECT_BLURBS = {
   "Português e Comunicação": "Expressão escrita, leitura e comunicação académica.",
   "Filosofia e Sociedade": "Pensamento crítico, ética e sociedade.",
   "Exames de Admissão": "Provas de ingresso e preparação para o ISPTEC.",
-  "Outras Provas e Exames": "Provas transversais e exames sem disciplina única.",
 };
 
 const SUBJECT_SHORT = {
@@ -64,7 +62,6 @@ const SUBJECT_SHORT = {
   "Português e Comunicação": "Português",
   "Filosofia e Sociedade": "Filosofia",
   "Exames de Admissão": "Admissão",
-  "Outras Provas e Exames": "Outras",
 };
 
 export function fileExtension(item) {

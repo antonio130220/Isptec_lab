@@ -16,9 +16,9 @@ import { orderedSubjects } from "../src/preview.js";
 const catalog = JSON.parse(await readFile(new URL("../public/data/catalog_web.json", import.meta.url), "utf8"));
 const items = catalog.items.map((item) => ({ ...item, _searchBlob: buildSearchBlob(item) }));
 
-test("catalog has 236 validated original items", () => {
-  assert.equal(items.length, 236);
-  assert.equal(catalog.summary.total_files, 236);
+test("catalog has 233 validated original items", () => {
+  assert.equal(items.length, 233);
+  assert.equal(catalog.summary.total_files, 233);
   assert.ok(items.every((item) => item.is_reconstructed === false));
 });
 
@@ -65,7 +65,7 @@ test("combined filters keep complementary toggle and solution flag", () => {
     onlySolution: true,
     includeComplementary: true,
   });
-  assert.equal(withComplementary.length, 236);
+  assert.equal(withComplementary.length, 233);
   assert.equal(withoutComplementary.length, 203);
   assert.ok(solved.every((item) => item.has_solution && item.professor === "Waldik Jaime"));
 });
@@ -108,7 +108,7 @@ test("study shortcut keeps fichas and apontamentos together", () => {
     onlySolution: false,
     includeComplementary: true,
   });
-  assert.equal(study.length, 155);
+  assert.equal(study.length, 154);
   assert.ok(study.every((item) => item.type === "ficha" || item.type === "apontamento"));
   assert.equal(subjectDisplayName("Mecânica"), "Mecânica Geral");
 });
@@ -118,6 +118,8 @@ test("new subjects are filterable and ordered after the physics core", () => {
   assert.ok(subjects.includes("Eletromagnetismo"));
   assert.ok(subjects.includes("Álgebra Linear e Geometria Analítica (ALGA)"));
   assert.ok(subjects.includes("Química"));
+  assert.ok(!subjects.includes("Outras Provas e Exames"));
+  assert.equal(subjects.length, 18);
   assert.ok(subjects.indexOf("Física Geral I") < subjects.indexOf("Química"));
   assert.ok(subjects.indexOf("Química") < subjects.indexOf("Português e Comunicação"));
   const eletro = filterCatalog(items, {

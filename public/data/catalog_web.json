@@ -1,9 +1,9 @@
 {
   "summary": {
-    "total_files": 236,
-    "total_size_bytes": 390281905,
+    "total_files": 233,
+    "total_size_bytes": 389888557,
     "by_format": {
-      "pdf": 210,
+      "pdf": 207,
       "jpeg": 9,
       "docx": 8,
       "pptx": 5,
@@ -12,9 +12,9 @@
       "ppt": 1
     },
     "by_type": {
-      "prova": 81,
+      "prova": 79,
       "ficha": 67,
-      "apontamento": 88
+      "apontamento": 87
     },
     "by_subject": {
       "Física Geral I": 35,
@@ -34,22 +34,21 @@
       "Metodologia de Investigação Científica (MIC)": 7,
       "Português e Comunicação": 9,
       "Filosofia e Sociedade": 6,
-      "Exames de Admissão": 1,
-      "Outras Provas e Exames": 3
+      "Exames de Admissão": 1
     },
     "by_source_folder": {
       "apontamentos": 23,
       "provas": 25,
-      "02_Provas_e_Exames": 52,
+      "02_Provas_e_Exames": 49,
       "03_Apontamentos_Batch2A": 79,
       "03_Apontamentos_Batch2B": 42,
       "whatsapp": 9
     },
-    "has_solution_true": 61,
+    "has_solution_true": 60,
     "with_professor": 63,
-    "with_year": 116,
+    "with_year": 113,
     "pdf_text_status": {
-      "text": 158,
+      "text": 155,
       "partial_scanned_pages": 2,
       "scanned_image_only": 67,
       "ocr_layer_poor": 3,
@@ -57,7 +56,7 @@
     },
     "exact_duplicates_sha256": [],
     "needs_ocr": 72,
-    "external_files": 33,
+    "external_files": 30,
     "preview_ready_pdf_false": 26,
     "undated_folder_files": 13,
     "undated_folder_recovered": {
@@ -92,7 +91,7 @@
       ],
       "kept_compilation": "fisica/apontamentos/Fisica_Geral_1_Caleta.pdf"
     },
-    "expansion_note": "Catálogo alargado de 54 para 236 documentos. Os 182 novos originais mantêm-se intactos: web_file usa a extensão original. JPEG abre no visualizador de imagem; DOCX/DOC/PPTX/HEIC têm preview_ready_pdf=false e mostram o cartão de descarga do original.",
+    "expansion_note": "Catálogo alargado de 54 para 233 documentos. Os originais novos mantêm-se intactos: web_file usa a extensão original. JPEG abre no visualizador de imagem; DOCX/DOC/PPTX/HEIC têm preview_ready_pdf=false e mostram o cartão de descarga do original. Foram retirados 3 ficheiros fora do âmbito ISPTEC (MIT 14.06 Macroeconomia e o trabalho ISPAJ sobre Gengivite).",
     "skipped_in_expansion": [
       {
         "source": "02_Provas_e_Exames/Chave_-_Recurso_de_Fi_sica_3_-_Rascunho.pdf",
@@ -274,6 +273,26 @@
         "existing": [
           "web:fis-054.pdf"
         ]
+      }
+    ],
+    "removed_off_topic": [
+      {
+        "id": "out-001",
+        "title": "MIT 14.06 Macroeconomia — Exame Final da Primavera de 2003 (Soluções)",
+        "original_filename": "07673f1a9754b9cd7b727d4fb97b66d9_final_solutions.pdf",
+        "reason": "fora do âmbito das disciplinas ISPTEC; removido antes do merge com aprovação"
+      },
+      {
+        "id": "out-002",
+        "title": "MIT 14.06 Macroeconomia — Exame Final da Primavera de 2003",
+        "original_filename": "205558dd90003e4a5e644493d6737101_final.pdf",
+        "reason": "fora do âmbito das disciplinas ISPTEC; removido antes do merge com aprovação"
+      },
+      {
+        "id": "out-003",
+        "title": "Trabalho de Psicologia da Saúde — Gengivite (ISPAJ, Odontologia, 2024)",
+        "original_filename": "MIC-P2-Elmira_Caetano.pdf",
+        "reason": "fora do âmbito das disciplinas ISPTEC; removido antes do merge com aprovação"
       }
     ]
   },
@@ -9319,120 +9338,6 @@
       "material_scope": "principal",
       "web_file": "/docs/adm-001.pdf",
       "web_file_size_bytes": 12478102,
-      "is_reconstructed": false
-    },
-    {
-      "id": "out-001",
-      "title": "MIT 14.06 Macroeconomia — Exame Final da Primavera de 2003 (Soluções)",
-      "original_filename": "07673f1a9754b9cd7b727d4fb97b66d9_final_solutions.pdf",
-      "original_icloud_name": "07673f1a9754b9cd7b727d4fb97b66d9_final_solutions",
-      "relative_path": "03_Apontamentos_Batch2A/07673f1a9754b9cd7b727d4fb97b66d9_final_solutions.pdf",
-      "planned_folder": "03_Apontamentos_e_Exercicios/Eletromagnetismo (inclui MIT)",
-      "from_undated_folder": false,
-      "type": "prova",
-      "subject": "Outras Provas e Exames",
-      "professor": null,
-      "year": "2003",
-      "exam_phase": "Exame Final",
-      "has_solution": true,
-      "keywords": [
-        "Outras Provas e Exames",
-        "2003"
-      ],
-      "file_format": "pdf",
-      "file_size_bytes": 200610,
-      "page_count": 6,
-      "text_extractable": true,
-      "text_status": "text",
-      "extracted_chars": 13159,
-      "encrypted": false,
-      "needs_ocr": false,
-      "preview_ready_pdf": true,
-      "recovered_from_pdf": [],
-      "sha256": "6d8d91a951b73491c962ed83b6db3fd85a8ee02aaab98ac12f304135186a81bd",
-      "notes": "O plano iCloud colocou-o em «Eletromagnetismo (inclui MIT)», mas o conteúdo é o exame final de Macroeconomia 14.06 do MIT. Material externo, não é de Eletromagnetismo.",
-      "plan_line": 63,
-      "is_external": true,
-      "source_institution": "MIT OpenCourseWare",
-      "material_scope": "complementar",
-      "web_file": "/docs/out-001.pdf",
-      "web_file_size_bytes": 200610,
-      "is_reconstructed": false
-    },
-    {
-      "id": "out-002",
-      "title": "MIT 14.06 Macroeconomia — Exame Final da Primavera de 2003",
-      "original_filename": "205558dd90003e4a5e644493d6737101_final.pdf",
-      "original_icloud_name": "205558dd90003e4a5e644493d6737101_final",
-      "relative_path": "03_Apontamentos_Batch2A/205558dd90003e4a5e644493d6737101_final.pdf",
-      "planned_folder": "03_Apontamentos_e_Exercicios/Eletromagnetismo (inclui MIT)",
-      "from_undated_folder": false,
-      "type": "prova",
-      "subject": "Outras Provas e Exames",
-      "professor": null,
-      "year": "2003",
-      "exam_phase": "Exame Final",
-      "has_solution": false,
-      "keywords": [
-        "Outras Provas e Exames",
-        "2003"
-      ],
-      "file_format": "pdf",
-      "file_size_bytes": 123949,
-      "page_count": 2,
-      "text_extractable": true,
-      "text_status": "text",
-      "extracted_chars": 4042,
-      "encrypted": false,
-      "needs_ocr": false,
-      "preview_ready_pdf": true,
-      "recovered_from_pdf": [],
-      "sha256": "dbc394f3a87127a5c16931ff18de5d48df8fb6b657b83a32ffa5cbaf736d90e1",
-      "notes": "O plano iCloud colocou-o em «Eletromagnetismo (inclui MIT)», mas o conteúdo é o exame final de Macroeconomia 14.06 do MIT. Material externo.",
-      "plan_line": 64,
-      "is_external": true,
-      "source_institution": "MIT OpenCourseWare",
-      "material_scope": "complementar",
-      "web_file": "/docs/out-002.pdf",
-      "web_file_size_bytes": 123949,
-      "is_reconstructed": false
-    },
-    {
-      "id": "out-003",
-      "title": "Trabalho de Psicologia da Saúde — Gengivite (ISPAJ, Odontologia, 2024)",
-      "original_filename": "MIC-P2-Elmira_Caetano.pdf",
-      "original_icloud_name": "MIC-P2-Elmira Caetano",
-      "relative_path": "02_Provas_e_Exames/MIC-P2-Elmira_Caetano.pdf",
-      "planned_folder": "02_Provas_e_Exames/Metodologia de Investigação Científica (MIC)/Provas de MIC - Prof. Elmira Caetano",
-      "from_undated_folder": false,
-      "type": "apontamento",
-      "subject": "Outras Provas e Exames",
-      "professor": null,
-      "year": "2024",
-      "exam_phase": null,
-      "has_solution": false,
-      "keywords": [
-        "Outras Provas e Exames",
-        "2024"
-      ],
-      "file_format": "pdf",
-      "file_size_bytes": 68789,
-      "page_count": 4,
-      "text_extractable": true,
-      "text_status": "text",
-      "extracted_chars": 2704,
-      "encrypted": false,
-      "needs_ocr": false,
-      "preview_ready_pdf": true,
-      "recovered_from_pdf": [],
-      "sha256": "7542bf370dc0d0f9b0e950f2d43357112aae8eba6023c316603b8456d9b372e7",
-      "notes": "ATENÇÃO: o nome do ficheiro é «MIC-P2-Elmira Caetano» e o plano iCloud colocou-o em MIC, mas o conteúdo é um trabalho de Psicologia da Saúde (tema Gengivite) do Instituto Politécnico Alvorecer da Juventude (ISPAJ), curso de Odontologia, autora Elmira Caetano Da Conceição. Não é material de MIC do ISPTEC. Mantido, mas fora das disciplinas do ISPTEC — confirmar se deve entrar no site.",
-      "plan_line": 428,
-      "is_external": true,
-      "source_institution": "ISPAJ — Instituto Politécnico Alvorecer da Juventude",
-      "material_scope": "principal",
-      "web_file": "/docs/out-003.pdf",
-      "web_file_size_bytes": 68789,
       "is_reconstructed": false
     }
   ]

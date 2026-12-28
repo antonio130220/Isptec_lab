@@ -12,7 +12,7 @@ import {
 const catalog = JSON.parse(await readFile(new URL("../public/data/catalog_web.json", import.meta.url), "utf8"));
 
 test("every catalog original exists on disk with the catalogued extension", async () => {
-  assert.equal(catalog.items.length, 236);
+  assert.equal(catalog.items.length, 233);
   for (const item of catalog.items) {
     const relative = String(item.web_file).replace(/^\//, "");
     await access(new URL(`../public/${relative}`, import.meta.url), constants.R_OK);
