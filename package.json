@@ -2,7 +2,7 @@
   "name": "biblioteca-academica-isptec-fisica",
   "private": true,
   "version": "0.3.0",
-  "description": "Biblioteca Académica ISPTEC — Repositório de Física (piloto Stage 3)",
+  "description": "Biblioteca Académica ISPTEC — arquivo digital multidisciplinar",
   "type": "module",
   "scripts": {
     "dev": "vite",

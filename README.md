@@ -1,6 +1,6 @@
-# Biblioteca Académica ISPTEC — Repositório de Física
+# Biblioteca Académica ISPTEC
 
-Arquivo digital Stage 3 v2 do piloto de Física e Mecânica do ISPTEC. A aplicação lê o catálogo em `public/data/catalog_web.json` e serve cada PDF original em `/docs/<id>.pdf`.
+Arquivo digital multidisciplinar do ISPTEC. A aplicação lê o catálogo em `public/data/catalog_web.json` e serve cada original em `/docs/<id>.<ext>`.
 
 ## Arranque local
 
@@ -17,14 +17,18 @@ npm run build
 npm run preview
 ```
 
-## Catálogo e PDFs
+## Catálogo e originais
 
-- Catálogo: `public/data/catalog_web.json` (54 documentos)
-- PDFs originais: `public/docs/<id>.pdf`
+- Catálogo: `public/data/catalog_web.json` (236 documentos)
+- Originais: `public/docs/<id>.<ext>`
 
-Os 54 PDFs já estão incluídos em `public/docs/`. Cada item do catálogo aponta para `/docs/<id>.pdf`.
+Os 236 ficheiros originais estão em `public/docs/`. Cada item do catálogo aponta para `/docs/<id>.<ext>` com a extensão original (PDF, JPEG, DOCX, DOC, PPTX ou HEIC). Os originais não são reconstruídos.
 
-Cada documento tem um endereço próprio, que pode ser partilhado: `#doc=<id>` (ex.: `#doc=fis-041`). Abrir esse endereço continua a mostrar o PDF, mesmo com a nova página inicial.
+- PDF: leitor integrado, com zoom e mudança de página.
+- JPEG: fotografia mostrada no visualizador, com zoom e descarga.
+- DOCX, DOC, PPTX e HEIC: cartão institucional com metadados e botão **Descarregar ficheiro original**.
+
+Cada documento tem um endereço próprio, que pode ser partilhado: `#doc=<id>` (ex.: `#doc=fis-041`). Abrir esse endereço continua a mostrar o documento, mesmo com a página inicial.
 
 ## Publicação
 

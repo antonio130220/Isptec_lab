@@ -12,16 +12,16 @@ import {
   yearLabel,
   buildSearchBlob,
 } from "./search.js";
-import { createPdfViewer } from "./pdf-viewer.js";
+import { createDocumentViewer } from "./doc-viewer.js";
 import { hashForDoc, hashForView, parseLocationHash } from "./nav.js";
-
-const SUBJECT_ORDER = [
-  "Física Geral I",
-  "Física Geral II",
-  "Física Geral III",
-  "Mecânica",
-  "Física Geral",
-];
+import {
+  SUBJECT_BLURBS,
+  downloadFilename,
+  downloadLabel,
+  formatBadge,
+  orderedSubjects,
+  subjectShortName,
+} from "./preview.js";
 
 const TYPE_ORDER = [
   { value: "", label: "Todos" },
@@ -30,14 +30,6 @@ const TYPE_ORDER = [
   { value: "ficha", label: "Fichas" },
   { value: "apontamento", label: "Apontamentos" },
 ];
-
-const SUBJECT_BLURBS = {
-  "Física Geral I": "Mecânica clássica, leis de Newton, energia e rotações.",
-  "Física Geral II": "Oscilações, ondas, electricidade e magnetismo.",
-  "Física Geral III": "Óptica, física moderna e exames de fecho de ciclo.",
-  Mecânica: "Estática, treliças, centroides e equilíbrio de estruturas.",
-  "Física Geral": "Material de preparação e exercícios transversais.",
-};
 
 const state = {
   query: "",
@@ -106,10 +98,12 @@ const els = {
   zoomIn: document.getElementById("zoom-in"),
 };
 
-const viewer = createPdfViewer({
+const viewer = createDocumentViewer({
   stage: document.getElementById("preview-stage"),
   canvas: document.getElementById("preview-canvas"),
   iframe: document.getElementById("preview-iframe"),
+  imageEl: document.getElementById("preview-image"),
+  originalEl: document.getElementById("preview-original"),
   statusEl: document.getElementById("preview-status"),
   pageIndicator: document.getElementById("page-indicator"),
   zoomIndicator: document.getElementById("zoom-indicator"),
@@ -131,6 +125,10 @@ function countBy(predicate) {
   return catalog.filter(predicate).length;
 }
 
+function countLabel(count, singular, plural) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
 function yearDisplay(item) {
   if (item.year) return item.year;
   if (item.years_covered?.length) {
@@ -146,12 +144,13 @@ function coverTypeLabel(type) {
 }
 
 function metadataLine(item) {
-  const pages = item.page_count === 1 ? "1 pág." : `${item.page_count} págs.`;
+  const pages = item.page_count === 1 ? "1 pág." : item.page_count ? `${item.page_count} págs.` : null;
   const bits = [
     subjectDisplayName(item.subject),
     item.professor ? `Prof. ${item.professor}` : null,
     item.exam_phase,
     pages,
+    formatBadge(item),
     formatFileSize(item.web_file_size_bytes ?? item.file_size_bytes),
   ].filter(Boolean);
   if (item.is_external) bits.push(`Complementar (${complementaryInstitution(item)})`);
@@ -188,7 +187,7 @@ function updatePlaceholders() {
 function populateFacets() {
   const subjects = [
     { value: "", label: "Todas", count: catalog.length },
-    ...SUBJECT_ORDER.filter((subject) => catalog.some((item) => item.subject === subject)).map((subject) => ({
+    ...orderedSubjects(catalog).map((subject) => ({
       value: subject,
       label: subjectDisplayName(subject),
       count: countBy((item) => item.subject === subject),
@@ -210,13 +209,7 @@ function populateFacets() {
     .map(
       (subject) => `
         <button type="button" class="subject-pill" data-subject="${escapeHtml(subject.value)}">
-          ${escapeHtml(
-            subject.label === "Todas"
-              ? "Todas"
-              : subject.value === "Física Geral"
-                ? "Prep."
-                : subject.label.replace("Física ", "").replace("Mecânica Geral", "Mec."),
-          )}
+          ${escapeHtml(subject.label === "Todas" ? "Todas" : subjectShortName(subject.value))}
         </button>
       `,
     )
@@ -259,7 +252,7 @@ function renderHomepage() {
   const estudo = countBy((item) => isStudyMaterial(item));
   els.heroStats.textContent = `${catalog.length} documentos · ${provas} provas e exames · ${estudo} apontamentos e exercícios`;
 
-  els.subjectShelves.innerHTML = SUBJECT_ORDER.filter((subject) => catalog.some((item) => item.subject === subject))
+  els.subjectShelves.innerHTML = orderedSubjects(catalog)
     .map((subject) => {
       const items = catalog.filter((item) => item.subject === subject);
       const provaCount = items.filter((item) => item.type === "prova").length;
@@ -278,8 +271,8 @@ function renderHomepage() {
             <h3>${escapeHtml(subjectDisplayName(subject))}</h3>
             <p>${escapeHtml(SUBJECT_BLURBS[subject] ?? "")}</p>
             <span class="shelf-counts">
-              <span>${items.length} documentos</span>
-              <span>${provaCount} provas</span>
+              <span>${countLabel(items.length, "documento", "documentos")}</span>
+              <span>${countLabel(provaCount, "prova", "provas")}</span>
               <span>${studyCount} de estudo</span>
             </span>
           </span>
@@ -400,7 +393,7 @@ function renderCards(items) {
           </div>
           <div class="doc-actions">
             <button type="button" class="ghost-btn" data-preview="${escapeHtml(item.id)}">Abrir</button>
-            <a class="icon-download" href="${escapeHtml(assetUrl(item.web_file))}" download="${escapeHtml(item.id)}.pdf" aria-label="Descarregar ${escapeHtml(item.title)}">Descarregar</a>
+            <a class="icon-download" href="${escapeHtml(assetUrl(item.web_file))}" download="${escapeHtml(downloadFilename(item))}" aria-label="Descarregar ${escapeHtml(item.title)}">Descarregar</a>
           </div>
         </article>
       `;
@@ -499,7 +492,8 @@ function previewMetaLine(item) {
     item.professor ? `Prof. ${item.professor}` : "Professor não indicado",
     item.exam_phase,
     item.has_solution ? "Com resolução" : "Sem resolução",
-    `${item.page_count} pág.`,
+    item.page_count ? `${item.page_count} pág.` : null,
+    formatBadge(item),
     formatFileSize(item.web_file_size_bytes ?? item.file_size_bytes),
   ].filter(Boolean);
   if (item.is_external) bits.push(`Complementar (${item.source_institution})`);
@@ -547,12 +541,33 @@ function showPreview(id) {
   els.previewKeywords.textContent = (item.keywords ?? []).join(" · ");
   els.previewFullscreen.href = url;
   els.previewDownload.href = url;
-  els.previewDownload.setAttribute("download", `${item.id}.pdf`);
+  els.previewDownload.setAttribute("download", downloadFilename(item));
+  els.previewDownload.textContent = downloadLabel(item);
   els.previewRoot.hidden = false;
   document.body.classList.add("modal-open");
   for (const element of els.background) element.inert = true;
   els.previewClose.focus();
-  viewer.open(url);
+  viewer.open(item, url, originalCardHtml(item, url));
+}
+
+function originalCardHtml(item, url) {
+  const professor = item.professor ? `Prof. ${item.professor}` : "Professor não indicado";
+  const year = item.year || (item.years_covered?.length ? item.years_covered.join(", ") : "Sem data");
+  return `
+    <div class="original-card">
+      <p class="original-kicker">Ficheiro original · ${escapeHtml(formatBadge(item))}</p>
+      <h3>${escapeHtml(item.title)}</h3>
+      <dl class="original-meta">
+        <div><dt>Disciplina</dt><dd>${escapeHtml(subjectDisplayName(item.subject))}</dd></div>
+        <div><dt>Professor</dt><dd>${escapeHtml(professor)}</dd></div>
+        <div><dt>Ano</dt><dd>${escapeHtml(year)}</dd></div>
+        <div><dt>Formato</dt><dd>${escapeHtml(formatBadge(item))}</dd></div>
+        <div><dt>Tamanho</dt><dd>${escapeHtml(formatFileSize(item.web_file_size_bytes ?? item.file_size_bytes))}</dd></div>
+      </dl>
+      <p class="original-note">Este original não tem pré-visualização no browser. Descarregue o ficheiro para o abrir na aplicação adequada.</p>
+      <a class="download-cta" href="${escapeHtml(url)}" download="${escapeHtml(downloadFilename(item))}">Descarregar ficheiro original</a>
+    </div>
+  `;
 }
 
 function hidePreview() {
