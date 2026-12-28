@@ -80,6 +80,7 @@ export function buildSearchBlob(item) {
     item.year,
     item.exam_phase,
     item.source_institution,
+    item.notes,
     item.type,
     typeLabel(item.type),
     ...(item.keywords ?? []),
@@ -105,7 +106,17 @@ export function itemMatchesQuery(item, query) {
   const words = ` ${blob.split(/[^a-z0-9]+/).join(" ")} `;
   return tokens.every((token, index) => {
     if (!ROMAN_NUMERAL.test(token)) return blob.includes(token);
-    return words.includes(tokens[index - 1] === "geral" ? ` geral ${token} ` : ` ${token} `);
+    if (tokens[index - 1] === "geral") {
+      // O nível vem da disciplina. As notas de algumas aulas de Física Geral I
+      // citam um título interno antigo «Física Geral II»; isso não deve fazer
+      // a pesquisa «Física Geral II» devolver essas aulas.
+      const subjectWords = ` ${normalizeText(item.subject ?? "").split(/[^a-z0-9]+/).join(" ")} `;
+      if (subjectWords.includes(" geral ")) {
+        return subjectWords.includes(` geral ${token} `);
+      }
+      return words.includes(` geral ${token} `);
+    }
+    return words.includes(` ${token} `);
   });
 }
 
