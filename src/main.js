@@ -51,6 +51,30 @@ function assetUrl(path) {
   return `${import.meta.env.BASE_URL}${String(path).replace(/^\/+/, "")}`;
 }
 
+let docsPrefix = "docs";
+
+function documentFileName(item) {
+  return String(item?.web_file ?? "").split("/").pop();
+}
+
+function documentUrl(item) {
+  const file = documentFileName(item);
+  if (docsPrefix === "docs") return assetUrl(item.web_file);
+  return assetUrl(`${docsPrefix}/${file}`);
+}
+
+async function detectDocsPrefix() {
+  const sample = catalog[0];
+  if (!sample) return;
+  const file = documentFileName(sample);
+  try {
+    const response = await fetch(assetUrl(`__cursor/assets/docs/${file}`), { method: "HEAD" });
+    if (response.ok) docsPrefix = "__cursor/assets/docs";
+  } catch {
+    docsPrefix = "docs";
+  }
+}
+
 const els = {
   search: document.getElementById("search-input"),
   searchClear: document.getElementById("search-clear"),
@@ -393,7 +417,7 @@ function renderCards(items) {
           </div>
           <div class="doc-actions">
             <button type="button" class="ghost-btn" data-preview="${escapeHtml(item.id)}">Abrir</button>
-            <a class="icon-download" href="${escapeHtml(assetUrl(item.web_file))}" download="${escapeHtml(downloadFilename(item))}" aria-label="Descarregar ${escapeHtml(item.title)}">Descarregar</a>
+            <a class="icon-download" href="${escapeHtml(documentUrl(item))}" download="${escapeHtml(downloadFilename(item))}" aria-label="Descarregar ${escapeHtml(item.title)}">Descarregar</a>
           </div>
         </article>
       `;
@@ -535,7 +559,7 @@ function showPreview(id) {
     lastFocus = document.activeElement;
     savedScroll = window.scrollY;
   }
-  const url = assetUrl(item.web_file);
+  const url = documentUrl(item);
   els.previewTitle.textContent = item.title;
   els.previewMeta.textContent = previewMetaLine(item);
   els.previewKeywords.textContent = (item.keywords ?? []).join(" · ");
@@ -728,6 +752,7 @@ async function init() {
     ...item,
     _searchBlob: buildSearchBlob(item),
   }));
+  await detectDocsPrefix();
   updatePlaceholders();
   populateFacets();
   renderHomepage();
