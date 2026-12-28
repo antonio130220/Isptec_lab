@@ -145,6 +145,48 @@ test("new subjects are filterable and ordered after the physics core", () => {
   assert.equal(subjectDisplayName("Álgebra Linear e Geometria Analítica (ALGA)"), "ALGA");
 });
 
+test("exam metadata and search use prova parcelar, not frequência", () => {
+  const pathKeys = new Set(["original_filename", "original_icloud_name", "relative_path", "web_file"]);
+  const examFrequencia =
+    /(?:prova\s*(?:de\s+|\/\s*)frequ[eê]ncias?|\d+\s*\.?\s*[ªa]\s+frequ[eê]ncias?)/i;
+
+  for (const item of catalog.items) {
+    for (const [key, value] of Object.entries(item)) {
+      if (pathKeys.has(key)) continue;
+      const text = typeof value === "string" ? value : JSON.stringify(value ?? "");
+      assert.equal(
+        examFrequencia.test(text),
+        false,
+        `${item.id}.${key} still uses exam-related frequência`,
+      );
+    }
+  }
+
+  const eltm = items.find((item) => item.id === "eltm-038");
+  const circ = items.find((item) => item.id === "circ-011");
+  assert.ok(eltm, "eltm-038 missing");
+  assert.ok(circ, "circ-011 missing");
+  assert.equal(eltm.title, "Fotografia da 1.ª Prova Parcelar de Electromagnetismo (2025/2026)");
+  assert.equal(circ.title, "1.ª Prova Parcelar de Electricidade Básica (22/11/2023)");
+  assert.match(eltm.notes, /1\.ª Prova Parcelar de Electromagnetismo/);
+  assert.match(circ.notes, /1\.ª Prova Parcelar de Electricidade Básica/);
+  assert.ok(eltm.keywords.includes("prova parcelar"));
+  assert.ok(circ.keywords.includes("prova parcelar"));
+  assert.equal(eltm.web_file, "/docs/eltm-038.jpeg");
+  assert.equal(circ.web_file, "/docs/circ-011.jpeg");
+  assert.equal(eltm.original_filename, "WhatsApp_Image_2026-12-13_at_1.58.18_AM.jpeg");
+  assert.equal(circ.original_filename, "WhatsApp_Image_2026-12-06_at_5.48.38_PM.jpeg");
+  assert.equal(eltm.relative_path, "whatsapp/WhatsApp_Image_2026-12-13_at_1.58.18_AM.jpeg");
+  assert.equal(circ.relative_path, "whatsapp/WhatsApp_Image_2026-12-06_at_5.48.38_PM.jpeg");
+
+  const parcelarHits = items.filter((item) => itemMatchesQuery(item, "prova parcelar"));
+  assert.ok(parcelarHits.some((item) => item.id === "eltm-038"));
+  assert.ok(parcelarHits.some((item) => item.id === "circ-011"));
+  assert.ok(parcelarHits.some((item) => item.id === "fis-041"));
+  assert.ok(itemMatchesQuery(eltm, "Prova Parcelar"));
+  assert.ok(itemMatchesQuery(circ, "prova parcelar"));
+});
+
 test("search finds ALGA P1/P2 by both Waldik and Waldick spellings and by notes text", () => {
   const alga = items.find((item) => item.id === "alga-009");
   assert.ok(alga, "alga-009 missing");
