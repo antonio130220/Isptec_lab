@@ -25,9 +25,20 @@ export function shortTypeLabel(type) {
   return TYPE_LABELS[type] ?? type;
 }
 
+const SUBJECT_DISPLAY = {
+  Mecânica: "Mecânica Geral",
+  "Álgebra Linear e Geometria Analítica (ALGA)": "ALGA",
+  "Cálculo e Análise Matemática": "Cálculo e Análise",
+  "Matemática (Preparação e 51 Days Marathon)": "Matemática",
+  "Circuitos Elétricos e Eletrónica": "Circuitos Elétricos",
+  "Estatística e Probabilidade": "Estatística",
+  "Metodologia de Investigação Científica (MIC)": "MIC",
+  "Português e Comunicação": "Português",
+  "Filosofia e Sociedade": "Filosofia",
+};
+
 export function subjectDisplayName(subject) {
-  if (subject === "Mecânica") return "Mecânica Geral";
-  return subject;
+  return SUBJECT_DISPLAY[subject] ?? subject;
 }
 
 export function isStudyMaterial(item) {
