@@ -16,9 +16,9 @@ import { orderedSubjects } from "../src/preview.js";
 const catalog = JSON.parse(await readFile(new URL("../public/data/catalog_web.json", import.meta.url), "utf8"));
 const items = catalog.items.map((item) => ({ ...item, _searchBlob: buildSearchBlob(item) }));
 
-test("catalog has 233 validated original items", () => {
-  assert.equal(items.length, 233);
-  assert.equal(catalog.summary.total_files, 233);
+test("catalog has 242 validated original items", () => {
+  assert.equal(items.length, 242);
+  assert.equal(catalog.summary.total_files, 242);
   assert.ok(items.every((item) => item.is_reconstructed === false));
 });
 
@@ -65,8 +65,8 @@ test("combined filters keep complementary toggle and solution flag", () => {
     onlySolution: true,
     includeComplementary: true,
   });
-  assert.equal(withComplementary.length, 233);
-  assert.equal(withoutComplementary.length, 196);
+  assert.equal(withComplementary.length, 242);
+  assert.equal(withoutComplementary.length, 205);
   assert.ok(solved.every((item) => item.has_solution && item.professor === "Waldik Jaime"));
 });
 
@@ -108,7 +108,7 @@ test("study shortcut keeps fichas and apontamentos together", () => {
     onlySolution: false,
     includeComplementary: true,
   });
-  assert.equal(study.length, 154);
+  assert.equal(study.length, 163);
   assert.ok(study.every((item) => item.type === "ficha" || item.type === "apontamento"));
   assert.equal(subjectDisplayName("Mecânica"), "Mecânica Geral");
 });
@@ -202,4 +202,22 @@ test("search finds ALGA P1/P2 by both Waldik and Waldick spellings and by notes 
   // Rebuild blob after dropping keywords so the match must come from notes.
   notesOnly._searchBlob = buildSearchBlob(notesOnly);
   assert.ok(itemMatchesQuery(notesOnly, phrase));
+});
+
+test("Telegram numerical calculus originals are searchable", () => {
+  const added = items.filter((item) => item.source_origin === "telegram");
+  assert.deepEqual(
+    added.map((item) => item.id),
+    ["cnum-004", "cnum-005", "cnum-006", "cnum-007", "cnum-008", "cnum-009", "cnum-010", "cnum-011", "cnum-012"],
+  );
+  assert.ok(added.every((item) => item.subject === "Cálculo Numérico"));
+  assert.equal(added.filter((item) => item.type === "apontamento").length, 8);
+  assert.equal(added.filter((item) => item.type === "ficha").length, 1);
+  assert.ok(added.every((item) => !/frequ[eê]ncia/i.test(JSON.stringify(item))));
+  assert.equal(catalog.summary.by_subject["Cálculo Numérico"], 12);
+  assert.equal(catalog.summary.by_source_folder.telegram, 9);
+  assert.ok(added.some((item) => itemMatchesQuery(item, "Newton-Gregory")));
+  assert.ok(added.some((item) => itemMatchesQuery(item, "ponto fixo")));
+  assert.ok(added.every((item) => item.original_filename !== "Ajuste de curvas.pdf"));
+  assert.ok(items.every((item) => item.original_filename !== "TESTE DE MATEMÁTICA UAN(2008-2019)..pdf"));
 });
