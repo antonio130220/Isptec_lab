@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
   buildSearchBlob,
+  buildVocabulary,
+  correctQuery,
   filterCatalog,
   itemMatchesQuery,
   itemMatchesYear,
@@ -160,4 +162,26 @@ test("search finds ALGA P1/P2 by both Waldik and Waldick spellings and by notes 
   // Rebuild blob after dropping keywords so the match must come from notes.
   notesOnly._searchBlob = buildSearchBlob(notesOnly);
   assert.ok(itemMatchesQuery(notesOnly, phrase));
+});
+
+test("arabic and roman course levels find the same documents", () => {
+  const ids = (query) => items.filter((item) => itemMatchesQuery(item, query)).map((item) => item.id);
+  assert.ok(ids("Cálculo III").length > 0);
+  assert.deepEqual(ids("calculo 3"), ids("Cálculo III"));
+  assert.deepEqual(ids("cdi 2"), ids("Cálculo II"));
+  assert.deepEqual(ids("fisica 1"), ids("Física I"));
+  assert.ok(ids("fisica 2").length > 0);
+});
+
+test("spelling variants with silent consonants are equivalent", () => {
+  const ids = (query) => items.filter((item) => itemMatchesQuery(item, query)).map((item) => item.id);
+  assert.deepEqual(ids("eletromagnetismo"), ids("electromagnetismo"));
+  assert.deepEqual(ids("otica"), ids("óptica"));
+});
+
+test("typos are corrected only when nothing matches", () => {
+  const vocabulary = buildVocabulary(items);
+  assert.equal(correctQuery(items, vocabulary, "quimca"), "química");
+  assert.equal(correctQuery(items, vocabulary, "química"), "");
+  assert.equal(correctQuery(items, vocabulary, "xyzxyz"), "");
 });
