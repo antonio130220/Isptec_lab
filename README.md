@@ -8,7 +8,7 @@ Arquivo digital multidisciplinar do ISPTEC. A aplicação lê o catálogo em `pu
 npm install && npm run dev
 ```
 
-A aplicação fica disponível em `http://localhost:5173`. A página inicial (`Início`) apresenta as estantes por disciplina e as provas recentes; o catálogo completo está em `Arquivo Completo` (`#arquivo`).
+A aplicação fica disponível em `http://localhost:5173`. A página inicial (`Início`) apresenta as disciplinas por área e as provas recentes; o catálogo completo está em `Arquivo` (`#arquivo`). Os filtros ficam no endereço (ex.: `#arquivo?tipo=prova&ano=2025`).
 
 ## Produção
 
@@ -19,16 +19,28 @@ npm run preview
 
 ## Catálogo e originais
 
-- Catálogo: `public/data/catalog_web.json` (233 documentos)
+- Catálogo: `public/data/catalog_web.json` (240 documentos)
 - Originais: `public/docs/<id>.<ext>`
 
-Os 233 ficheiros originais estão em `public/docs/`. Cada item do catálogo aponta para `/docs/<id>.<ext>` com a extensão original (PDF, JPEG, DOCX, DOC, PPTX ou HEIC). Os originais não são reconstruídos.
+Os 240 ficheiros estão em `public/docs/`. Cada item do catálogo aponta para `/docs/<id>.<ext>`. O catálogo contém apenas material do ISPTEC e provas completas. As fotografias de provas completas foram incorporadas em PDF, sem reconstrução de texto.
 
 - PDF: leitor integrado, com zoom e mudança de página.
-- JPEG: fotografia mostrada no visualizador, com zoom e descarga.
-- DOCX, DOC, PPTX e HEIC: cartão institucional com metadados e botão **Descarregar ficheiro original**.
+- DOCX, DOC, PPT e PPTX: cartão institucional com metadados e botão **Descarregar ficheiro original**.
 
 Cada documento tem um endereço próprio, que pode ser partilhado: `#doc=<id>` (ex.: `#doc=fis-041`). Abrir esse endereço continua a mostrar o documento, mesmo com a página inicial.
+
+## Capas
+
+As capas estão em `public/thumbs/<id>.webp`. Depois de acrescentar ou retirar documentos, gere-as de novo:
+
+```bash
+pip install pypdfium2 pillow
+python scripts/gerar-capas.py
+```
+
+Os dados pessoais visíveis nas capas são tapados através de `REDACT`, nesse script. Isto não altera os PDFs originais.
+
+As disciplinas estão agrupadas por área em `src/areas.js`; o desenho de cada uma está em `src/diagrams.js`.
 
 ## Publicação
 

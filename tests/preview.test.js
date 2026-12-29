@@ -12,7 +12,7 @@ import {
 const catalog = JSON.parse(await readFile(new URL("../public/data/catalog_web.json", import.meta.url), "utf8"));
 
 test("every catalog original exists on disk with the catalogued extension", async () => {
-  assert.equal(catalog.items.length, 233);
+  assert.equal(catalog.items.length, 240);
   for (const item of catalog.items) {
     const relative = String(item.web_file).replace(/^\//, "");
     await access(new URL(`../public/${relative}`, import.meta.url), constants.R_OK);
@@ -20,16 +20,20 @@ test("every catalog original exists on disk with the catalogued extension", asyn
   }
 });
 
-test("JPEG exams open in the image viewer", () => {
-  const jpeg = catalog.items.find((item) => item.id === "circ-011");
-  assert.equal(jpeg.file_format, "jpeg");
-  assert.equal(previewMode(jpeg), "image");
-  assert.equal(downloadLabel(jpeg), "Descarregar ficheiro original");
-  assert.equal(catalog.items.filter((item) => previewMode(item) === "image").length, 9);
+test("no JPEG or HEIC originals remain; converted photos open as PDF", () => {
+  assert.equal(catalog.items.filter((item) => previewMode(item) === "image").length, 0);
+  assert.equal(catalog.items.some((item) => item.id === "circ-011"), false);
+  for (const id of ["eltm-035", "eltm-037", "eltm-038", "mic-004", "mic-005"]) {
+    const item = catalog.items.find((entry) => entry.id === id);
+    assert.equal(item.file_format, "pdf");
+    assert.equal(item.web_file, `/docs/${id}.pdf`);
+    assert.equal(previewMode(item), "pdf");
+  }
+  assert.equal(catalog.items.some((item) => item.id === "mic-006"), false);
 });
 
 test("DOCX, DOC, PPTX and HEIC originals use the institutional download card", () => {
-  for (const id of ["fis-058", "eltm-034", "circ-003", "eltm-035", "filo-005"]) {
+  for (const id of ["fis-058", "eltm-034", "circ-003", "filo-005"]) {
     const item = catalog.items.find((entry) => entry.id === id);
     assert.equal(item.preview_ready_pdf, false);
     assert.equal(previewMode(item), "original");

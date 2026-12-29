@@ -129,6 +129,7 @@ export function itemMatchesQuery(item, query) {
 function tokenMatches(item, blob, words, token, previous) {
   const isNumber = /^\d{1,2}$/.test(token);
   const isRoman = ROMAN_NUMERAL.test(token);
+  if (token === "cdi" && blob.includes("calculo diferencial e integral")) return true;
   if (!isNumber && !isRoman) return blob.includes(token) || blob.includes(foldSpelling(token));
 
   const level = isRoman ? ROMANS.indexOf(token) : Number(token);
