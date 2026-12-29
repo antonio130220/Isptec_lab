@@ -19,10 +19,10 @@ npm run preview
 
 ## Catálogo e originais
 
-- Catálogo: `public/data/catalog_web.json` (233 documentos)
+- Catálogo: `public/data/catalog_web.json` (242 documentos)
 - Originais: `public/docs/<id>.<ext>`
 
-Os 233 ficheiros originais estão em `public/docs/`. Cada item do catálogo aponta para `/docs/<id>.<ext>` com a extensão original (PDF, JPEG, DOCX, DOC, PPTX ou HEIC). Os originais não são reconstruídos.
+Os 242 ficheiros originais estão em `public/docs/`. Cada item do catálogo aponta para `/docs/<id>.<ext>` com a extensão original (PDF, JPEG, DOCX, DOC, PPTX ou HEIC). Os originais não são reconstruídos.
 
 - PDF: leitor integrado, com zoom e mudança de página.
 - JPEG: fotografia mostrada no visualizador, com zoom e descarga.
