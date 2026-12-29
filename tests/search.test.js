@@ -16,9 +16,9 @@ import { orderedSubjects } from "../src/preview.js";
 const catalog = JSON.parse(await readFile(new URL("../public/data/catalog_web.json", import.meta.url), "utf8"));
 const items = catalog.items.map((item) => ({ ...item, _searchBlob: buildSearchBlob(item) }));
 
-test("catalog has 215 validated ISPTEC items", () => {
-  assert.equal(items.length, 215);
-  assert.equal(catalog.summary.total_files, 215);
+test("catalog has 240 validated ISPTEC items", () => {
+  assert.equal(items.length, 240);
+  assert.equal(catalog.summary.total_files, 240);
   assert.ok(items.every((item) => item.is_reconstructed === false));
 });
 
@@ -65,8 +65,8 @@ test("combined filters keep complementary toggle and solution flag", () => {
     onlySolution: true,
     includeComplementary: true,
   });
-  assert.equal(withComplementary.length, 215);
-  assert.equal(withoutComplementary.length, 215);
+  assert.equal(withComplementary.length, 240);
+  assert.equal(withoutComplementary.length, 240);
   assert.ok(solved.every((item) => item.has_solution && item.professor === "Waldik Jaime"));
 });
 
@@ -108,7 +108,7 @@ test("study shortcut keeps fichas and apontamentos together", () => {
     onlySolution: false,
     includeComplementary: true,
   });
-  assert.equal(study.length, 123);
+  assert.equal(study.length, 124);
   assert.ok(study.every((item) => item.type === "ficha" || item.type === "apontamento"));
   assert.equal(subjectDisplayName("Mecânica"), "Mecânica Geral");
 });
@@ -210,7 +210,7 @@ test("Telegram numerical calculus originals are searchable", () => {
   assert.equal(added.filter((item) => item.type === "apontamento").length, 8);
   assert.equal(added.filter((item) => item.type === "ficha").length, 1);
   assert.ok(added.every((item) => !/frequ[eê]ncia/i.test(JSON.stringify(item))));
-  assert.equal(catalog.summary.by_subject["Cálculo Numérico"], 15);
+  assert.equal(catalog.summary.by_subject["Cálculo Numérico"], 22);
   assert.equal(catalog.summary.by_source_folder.telegram, 9);
   assert.ok(added.some((item) => itemMatchesQuery(item, "Newton-Gregory")));
   assert.ok(added.some((item) => itemMatchesQuery(item, "ponto fixo")));
