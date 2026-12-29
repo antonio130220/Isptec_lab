@@ -19,10 +19,10 @@ npm run preview
 
 ## Catálogo e originais
 
-- Catálogo: `public/data/catalog_web.json` (215 documentos)
+- Catálogo: `public/data/catalog_web.json` (240 documentos)
 - Originais: `public/docs/<id>.<ext>`
 
-Os 215 ficheiros estão em `public/docs/`. Cada item do catálogo aponta para `/docs/<id>.<ext>`. O catálogo contém apenas material do ISPTEC e provas completas. As fotografias de provas completas foram incorporadas em PDF, sem reconstrução de texto.
+Os 240 ficheiros estão em `public/docs/`. Cada item do catálogo aponta para `/docs/<id>.<ext>`. O catálogo contém apenas material do ISPTEC e provas completas. As fotografias de provas completas foram incorporadas em PDF, sem reconstrução de texto.
 
 - PDF: leitor integrado, com zoom e mudança de página.
 - DOCX, DOC, PPT e PPTX: cartão institucional com metadados e botão **Descarregar ficheiro original**.
