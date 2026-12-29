@@ -16,9 +16,9 @@ import { orderedSubjects } from "../src/preview.js";
 const catalog = JSON.parse(await readFile(new URL("../public/data/catalog_web.json", import.meta.url), "utf8"));
 const items = catalog.items.map((item) => ({ ...item, _searchBlob: buildSearchBlob(item) }));
 
-test("catalog has 242 validated original items", () => {
-  assert.equal(items.length, 242);
-  assert.equal(catalog.summary.total_files, 242);
+test("catalog has 215 validated ISPTEC items", () => {
+  assert.equal(items.length, 215);
+  assert.equal(catalog.summary.total_files, 215);
   assert.ok(items.every((item) => item.is_reconstructed === false));
 });
 
@@ -29,7 +29,7 @@ test("normalizeText strips accents and case", () => {
 
 test("accent-insensitive search matches fisica, mecanica, caleta, recurso, 2025", () => {
   assert.ok(items.some((item) => itemMatchesQuery(item, "fisica")));
-  assert.ok(items.filter((item) => itemMatchesQuery(item, "fisica")).length >= 40);
+  assert.ok(items.filter((item) => itemMatchesQuery(item, "fisica")).length >= 30);
   assert.ok(items.some((item) => itemMatchesQuery(item, "mecanica")));
   assert.ok(items.some((item) => itemMatchesQuery(item, "caleta")));
   assert.ok(items.some((item) => itemMatchesQuery(item, "waldik")));
@@ -65,8 +65,8 @@ test("combined filters keep complementary toggle and solution flag", () => {
     onlySolution: true,
     includeComplementary: true,
   });
-  assert.equal(withComplementary.length, 242);
-  assert.equal(withoutComplementary.length, 205);
+  assert.equal(withComplementary.length, 215);
+  assert.equal(withoutComplementary.length, 215);
   assert.ok(solved.every((item) => item.has_solution && item.professor === "Waldik Jaime"));
 });
 
@@ -108,7 +108,7 @@ test("study shortcut keeps fichas and apontamentos together", () => {
     onlySolution: false,
     includeComplementary: true,
   });
-  assert.equal(study.length, 163);
+  assert.equal(study.length, 123);
   assert.ok(study.every((item) => item.type === "ficha" || item.type === "apontamento"));
   assert.equal(subjectDisplayName("Mecânica"), "Mecânica Geral");
 });
@@ -119,7 +119,7 @@ test("new subjects are filterable and ordered after the physics core", () => {
   assert.ok(subjects.includes("Álgebra Linear e Geometria Analítica (ALGA)"));
   assert.ok(subjects.includes("Química"));
   assert.ok(!subjects.includes("Outras Provas e Exames"));
-  assert.equal(subjects.length, 18);
+  assert.equal(subjects.length, 17);
   assert.ok(subjects.indexOf("Física Geral I") < subjects.indexOf("Química"));
   assert.ok(subjects.indexOf("Química") < subjects.indexOf("Português e Comunicação"));
   const eletro = filterCatalog(items, {
@@ -140,7 +140,7 @@ test("new subjects are filterable and ordered after the physics core", () => {
     onlySolution: false,
     includeComplementary: true,
   });
-  assert.equal(eletro.length, 38);
+  assert.equal(eletro.length, 16);
   assert.equal(alga.length, 10);
   assert.equal(subjectDisplayName("Álgebra Linear e Geometria Analítica (ALGA)"), "ALGA");
 });
@@ -163,28 +163,24 @@ test("exam metadata and search use prova parcelar, not frequência", () => {
   }
 
   const eltm = items.find((item) => item.id === "eltm-038");
-  const circ = items.find((item) => item.id === "circ-011");
   assert.ok(eltm, "eltm-038 missing");
-  assert.ok(circ, "circ-011 missing");
-  assert.equal(eltm.title, "Fotografia da 1.ª Prova Parcelar de Electromagnetismo (2025/2026)");
-  assert.equal(circ.title, "1.ª Prova Parcelar de Electricidade Básica (22/11/2023)");
+  assert.equal(eltm.title, "1.ª Prova Parcelar de Electromagnetismo (2025/2026)");
   assert.match(eltm.notes, /1\.ª Prova Parcelar de Electromagnetismo/);
-  assert.match(circ.notes, /1\.ª Prova Parcelar de Electricidade Básica/);
   assert.ok(eltm.keywords.includes("prova parcelar"));
-  assert.ok(circ.keywords.includes("prova parcelar"));
-  assert.equal(eltm.web_file, "/docs/eltm-038.jpeg");
-  assert.equal(circ.web_file, "/docs/circ-011.jpeg");
+  assert.equal(eltm.web_file, "/docs/eltm-038.pdf");
+  assert.equal(eltm.file_format, "pdf");
   assert.equal(eltm.original_filename, "WhatsApp_Image_2026-12-13_at_1.58.18_AM.jpeg");
-  assert.equal(circ.original_filename, "WhatsApp_Image_2026-12-06_at_5.48.38_PM.jpeg");
   assert.equal(eltm.relative_path, "whatsapp/WhatsApp_Image_2026-12-13_at_1.58.18_AM.jpeg");
-  assert.equal(circ.relative_path, "whatsapp/WhatsApp_Image_2026-12-06_at_5.48.38_PM.jpeg");
+  assert.equal(items.some((item) => item.id === "circ-011"), false);
+  assert.equal(items.some((item) => item.id === "circ-012"), false);
+  assert.equal(catalog.summary.external_files, 0);
+  assert.ok(items.every((item) => item.is_external === false));
+  assert.ok(items.every((item) => !/fotografia/i.test(item.title)));
 
   const parcelarHits = items.filter((item) => itemMatchesQuery(item, "prova parcelar"));
   assert.ok(parcelarHits.some((item) => item.id === "eltm-038"));
-  assert.ok(parcelarHits.some((item) => item.id === "circ-011"));
   assert.ok(parcelarHits.some((item) => item.id === "fis-041"));
   assert.ok(itemMatchesQuery(eltm, "Prova Parcelar"));
-  assert.ok(itemMatchesQuery(circ, "prova parcelar"));
 });
 
 test("search finds ALGA P1/P2 by both Waldik and Waldick spellings and by notes text", () => {
@@ -214,7 +210,7 @@ test("Telegram numerical calculus originals are searchable", () => {
   assert.equal(added.filter((item) => item.type === "apontamento").length, 8);
   assert.equal(added.filter((item) => item.type === "ficha").length, 1);
   assert.ok(added.every((item) => !/frequ[eê]ncia/i.test(JSON.stringify(item))));
-  assert.equal(catalog.summary.by_subject["Cálculo Numérico"], 12);
+  assert.equal(catalog.summary.by_subject["Cálculo Numérico"], 15);
   assert.equal(catalog.summary.by_source_folder.telegram, 9);
   assert.ok(added.some((item) => itemMatchesQuery(item, "Newton-Gregory")));
   assert.ok(added.some((item) => itemMatchesQuery(item, "ponto fixo")));
