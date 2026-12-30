@@ -8,7 +8,7 @@ Arquivo digital multidisciplinar do ISPTEC. A aplicação lê o catálogo em `pu
 npm install && npm run dev
 ```
 
-A aplicação fica disponível em `http://localhost:5173`. A página inicial (`Início`) apresenta as estantes por disciplina e as provas recentes; o catálogo completo está em `Arquivo Completo` (`#arquivo`).
+A aplicação fica disponível em `http://localhost:5173`. A página inicial (`Início`) apresenta as disciplinas por área e as provas recentes; o catálogo completo está em `Arquivo` (`#arquivo`). Os filtros ficam no endereço (ex.: `#arquivo?tipo=prova&ano=2025`).
 
 ## Produção
 
@@ -28,6 +28,19 @@ Os 240 ficheiros estão em `public/docs/`. Cada item do catálogo aponta para `/
 - DOCX, DOC, PPT e PPTX: cartão institucional com metadados e botão **Descarregar ficheiro original**.
 
 Cada documento tem um endereço próprio, que pode ser partilhado: `#doc=<id>` (ex.: `#doc=fis-041`). Abrir esse endereço continua a mostrar o documento, mesmo com a página inicial.
+
+## Capas
+
+As capas estão em `public/thumbs/<id>.webp`. Depois de acrescentar ou retirar documentos, gere-as de novo:
+
+```bash
+pip install pypdfium2 pillow
+python scripts/gerar-capas.py
+```
+
+Os dados pessoais visíveis nas capas são tapados através de `REDACT`, nesse script. Isto não altera os PDFs originais.
+
+As disciplinas estão agrupadas por área em `src/areas.js`; o desenho de cada uma está em `src/diagrams.js`.
 
 ## Publicação
 

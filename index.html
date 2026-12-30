@@ -3,46 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#FFFFFF" />
+    <meta name="theme-color" content="#0E1116" />
     <meta
       name="description"
       content="Biblioteca Académica ISPTEC — arquivo digital multidisciplinar para estudantes de engenharia."
     />
     <title>Biblioteca Académica · ISPTEC</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body data-view="inicio">
     <a class="skip-link" href="#conteudo">Saltar para o conteúdo</a>
 
-    <header class="topbar">
-      <div class="topbar-inner">
-        <a class="brand" href="./" data-nav="inicio">
-          <span class="brand-rule" aria-hidden="true"></span>
-          <span class="brand-copy">
-            <strong class="brand-desktop">Biblioteca Académica</strong>
-            <strong class="brand-mobile">Biblioteca · ISPTEC</strong>
-            <span class="brand-sub">ISPTEC · Arquivo académico</span>
-          </span>
-        </a>
-
-        <nav class="site-nav" aria-label="Secções da biblioteca">
-          <button type="button" class="nav-link" data-nav="inicio">Início</button>
-          <button type="button" class="nav-link" data-nav="arquivo">Arquivo Completo</button>
-          <button type="button" class="nav-link nav-link-quiet" data-shortcut="prova">Provas &amp; Exames</button>
-          <button type="button" class="nav-link nav-link-quiet" data-shortcut="estudo">Apontamentos &amp; Exercícios</button>
-        </nav>
-
-        <div class="search-shell header-search">
+    <header class="masthead">
+      <a class="wordmark" href="./" data-nav="inicio">Biblioteca <span>Académica</span></a>
+      <div class="search-shell">
+        <div class="search-field">
           <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6" />
-            <path d="M16.2 16.2 20.5 20.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path d="M15.5 15.5 21 21" />
           </svg>
           <label class="sr-only" for="search-input">Pesquisar no arquivo</label>
           <input
@@ -51,180 +29,145 @@
             type="search"
             autocomplete="off"
             spellcheck="false"
-            placeholder="Pesquisar por título, disciplina, professor, ano ou tema…"
+            placeholder="Pesquisar no arquivo"
           />
           <kbd class="search-hint" id="search-shortcut">/</kbd>
           <button type="button" class="search-clear" id="search-clear" hidden aria-label="Limpar pesquisa">×</button>
         </div>
       </div>
+      <nav class="site-nav" aria-label="Secções da biblioteca">
+        <a href="./" data-nav="inicio">Início</a>
+        <a href="#arquivo" data-nav="arquivo">Arquivo</a>
+      </nav>
     </header>
 
-    <div class="mobile-nav" aria-label="Secções da biblioteca">
-      <button type="button" class="nav-link" data-nav="inicio">Início</button>
-      <button type="button" class="nav-link" data-nav="arquivo">Arquivo</button>
-      <button type="button" class="nav-link" data-shortcut="prova">Provas</button>
-      <button type="button" class="nav-link" data-shortcut="estudo">Estudo</button>
-    </div>
-
-    <div id="conteudo">
-      <section class="home" id="home-view" aria-labelledby="home-title">
-        <div class="hero">
-          <div class="hero-inner">
-            <p class="hero-kicker">Instituto Superior Politécnico de Tecnologias e Ciências</p>
-            <h1 id="home-title">Biblioteca Académica ISPTEC</h1>
-            <p class="hero-lead">
-              Arquivo digital multidisciplinar para estudantes de engenharia. Consulte provas, chaves de exame,
-              fichas e apontamentos como quem percorre as estantes de uma biblioteca.
-            </p>
-
-            <form class="hero-search" id="hero-search-form" role="search">
-              <label class="sr-only" for="hero-search">Pesquisar no arquivo</label>
+    <div id="conteudo" tabindex="-1">
+      <main class="home" id="home-view">
+        <section class="intro">
+          <h1>Provas, fichas e apontamentos do ISPTEC</h1>
+          <form class="home-search" id="hero-search-form" role="search">
+            <p id="hero-stats"></p>
+            <div class="search-field">
               <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6" />
-                <path d="M16.2 16.2 20.5 20.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-              </svg>
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path d="M15.5 15.5 21 21" />
+          </svg>
+              <label class="sr-only" for="hero-search">Pesquisar documentos</label>
               <input
                 id="hero-search"
-                class="hero-search-input"
+                class="search-input"
                 type="search"
                 autocomplete="off"
                 spellcheck="false"
-                placeholder="Pesquisar por disciplina, professor, ano ou título da prova…"
+                placeholder="Disciplina, professor, ano ou tema"
+                role="combobox"
+                aria-expanded="false"
+                aria-controls="suggestions"
+                aria-autocomplete="list"
               />
-              <button type="submit" class="hero-search-btn">Pesquisar</button>
-            </form>
-
-            <div class="hero-shortcuts">
-              <button type="button" class="shortcut-chip" data-shortcut="prova">Provas &amp; Exames</button>
-              <button type="button" class="shortcut-chip" data-shortcut="estudo">Apontamentos &amp; Exercícios</button>
-              <button type="button" class="shortcut-chip" data-nav="arquivo">Ver o arquivo completo</button>
+              <button type="submit" class="solid-btn">Pesquisar</button>
             </div>
+            <div class="suggestions" id="suggestions" role="listbox" aria-label="Sugestões" hidden></div>
+          </form>
+        </section>
 
-            <p class="hero-stats" id="hero-stats"></p>
+        <section class="areas" id="areas" aria-label="Disciplinas por área"></section>
+
+        <section class="shelf" aria-labelledby="recent-title">
+          <header>
+            <h2 id="recent-title">Provas recentes</h2>
+            <p>A mais recente de cada disciplina.</p>
+            <a href="#arquivo?tipo=prova" class="more-link">Ver todas as provas</a>
+          </header>
+          <div class="shelf-docs" id="recent-shelf"></div>
+        </section>
+
+        <section class="shelf" aria-labelledby="solved-title">
+          <header>
+            <h2 id="solved-title">Provas com resolução</h2>
+            <p>Para resolver primeiro e confirmar depois.</p>
+            <a href="#arquivo?tipo=prova&amp;resolucao=1" class="more-link">Ver todas com resolução</a>
+          </header>
+          <div class="shelf-docs" id="solved-shelf"></div>
+        </section>
+      </main>
+
+      <main class="archive" id="archive-view" hidden>
+        <h1 class="sr-only">Arquivo</h1>
+        <nav class="subjects" id="facet-subjects" aria-label="Disciplinas"></nav>
+
+        <div class="filterbar">
+          <div class="types" id="facet-types" role="group" aria-label="Tipo de documento"></div>
+          <button type="button" class="filters-trigger" id="filters-toggle" aria-expanded="false" aria-controls="filter-panel">
+            Filtros <span id="filters-count" hidden>0</span>
+          </button>
+          <div class="filter-panel" id="filter-panel">
+            <div class="sheet-head">
+              <h2>Filtros</h2>
+              <button type="button" class="sheet-close" id="filters-close">Ver resultados</button>
+            </div>
+            <div class="years" id="facet-years" role="group" aria-label="Ano"></div>
+            <div class="options">
+              <label class="select">
+                <span class="sr-only">Professor</span>
+                <select id="filter-professor"></select>
+              </label>
+              <label class="check"><input type="checkbox" id="filter-solution" /> Só com resolução</label>
+              <label class="check"><input type="checkbox" id="filter-complementary" /> Incluir material externo</label>
+            </div>
           </div>
+          <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
         </div>
 
-        <div class="home-section">
-          <div class="section-head">
-            <div>
-              <p class="section-kicker">Colecções</p>
-              <h2>Estantes por disciplina</h2>
-            </div>
-            <p class="section-note">Escolha uma disciplina para abrir a respectiva secção do arquivo.</p>
-          </div>
-          <div class="shelf-grid" id="subject-shelves"></div>
-        </div>
-
-        <div class="home-section featured-section">
-          <div class="section-head">
-            <div>
-              <p class="section-kicker">Em destaque</p>
-              <h2>Provas recentes</h2>
-            </div>
-            <button type="button" class="text-btn" data-shortcut="prova">Ver todas as provas</button>
-          </div>
-          <div class="featured-shelf" id="featured-shelf" aria-label="Provas recentes"></div>
-        </div>
-      </section>
-
-      <div class="mobile-tools" id="mobile-tools">
-        <div class="subject-strip" id="subject-strip" aria-label="Disciplinas"></div>
-        <button type="button" class="filters-trigger" id="filters-toggle" aria-expanded="false" aria-controls="facet-sidebar">
-          Filtros
-          <span class="filters-dot" id="filters-count" hidden>0</span>
-        </button>
-      </div>
-
-      <div class="workspace" id="archive-view">
-        <aside class="facet-sidebar" id="facet-sidebar" aria-label="Filtros do arquivo">
-          <div class="sheet-head">
-            <p>Filtros</p>
-            <button type="button" class="sheet-close" id="filters-close">Fechar</button>
-          </div>
-
-          <section class="facet">
-            <h2>Disciplinas</h2>
-            <div class="facet-list" id="facet-subjects"></div>
-          </section>
-
-          <section class="facet">
-            <h2>Tipo</h2>
-            <div class="facet-list" id="facet-types"></div>
-          </section>
-
-          <section class="facet">
-            <h2>Ano</h2>
-            <div class="year-grid" id="facet-years"></div>
-          </section>
-
-          <section class="facet">
-            <h2>Professor</h2>
-            <label class="sr-only" for="filter-professor">Professor</label>
-            <select id="filter-professor" class="facet-select">
-              <option value="">Todos</option>
-            </select>
-          </section>
-
-          <section class="facet">
-            <h2>Opções</h2>
-            <label class="facet-toggle">
-              <input type="checkbox" id="filter-solution" />
-              <span>Só com resolução</span>
-            </label>
-            <label class="facet-toggle">
-              <input type="checkbox" id="filter-complementary" checked />
-              <span>Material complementar</span>
-            </label>
-          </section>
-        </aside>
-        <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
-
-        <main class="catalog" id="resultados">
-          <div class="catalog-intro">
-            <p class="section-kicker">Arquivo completo</p>
-            <h1>Catálogo da biblioteca</h1>
-            <p>Provas, fichas e apontamentos organizados como entradas de arquivo, com pesquisa e filtros rápidos.</p>
-          </div>
-
+        <div class="catalog">
           <div class="catalog-toolbar">
+            <p class="result-count" id="result-count" role="status"></p>
             <div class="active-filters" id="active-filters" hidden></div>
             <div class="catalog-tools">
-              <p class="result-count" id="result-count" role="status"></p>
-              <label class="sort-label">
+              <label class="select">
                 <span class="sr-only">Ordenar</span>
                 <select id="sort-select">
                   <option value="recent">Mais recentes</option>
                   <option value="alpha">A–Z</option>
                 </select>
               </label>
+              <div class="views" role="group" aria-label="Vista">
+                <button type="button" data-layout="capas">Capas</button>
+                <button type="button" data-layout="lista">Lista</button>
+              </div>
             </div>
           </div>
-
+          <p class="correction" id="correction" role="status" hidden></p>
           <div class="doc-list" id="doc-list"></div>
+          <button type="button" class="solid-btn load-more" id="load-more" hidden>Mostrar mais documentos</button>
           <div class="empty-state" id="empty-state" hidden>
             <p>Nenhum documento corresponde a esta pesquisa.</p>
-            <button type="button" class="reset-btn" id="empty-reset">Limpar pesquisa e filtros</button>
+            <button type="button" class="solid-btn" id="empty-reset">Limpar pesquisa e filtros</button>
           </div>
-        </main>
-      </div>
+        </div>
+      </main>
     </div>
 
     <footer class="site-footer">
-      <p>Biblioteca Académica ISPTEC · arquivo académico · 240 documentos originais</p>
+      <p>Biblioteca Académica ISPTEC</p>
+      <p>Instituto Superior Politécnico de Tecnologias e Ciências</p>
     </footer>
 
-    <div class="preview-root" id="preview-root" hidden>
-      <div class="preview-backdrop" id="preview-backdrop"></div>
-      <div class="preview-dialog" role="dialog" aria-modal="true" aria-labelledby="preview-title" id="preview-dialog">
-        <header class="preview-header">
-          <div>
-            <p class="preview-kicker">Arquivo · Biblioteca ISPTEC</p>
-            <h2 id="preview-title"></h2>
-            <p class="preview-meta" id="preview-meta"></p>
-            <p class="preview-keywords" id="preview-keywords"></p>
-          </div>
-          <button type="button" class="preview-close" id="preview-close" aria-label="Fechar pré-visualização">Fechar</button>
-        </header>
+    <div class="preview" role="dialog" aria-modal="true" aria-labelledby="preview-title" id="preview-root" hidden>
+      <aside class="preview-info">
+        <button type="button" class="preview-close" id="preview-close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
+          Voltar
+        </button>
+        <h2 id="preview-title"></h2>
+        <dl id="preview-meta"></dl>
+        <p class="preview-keywords" id="preview-keywords"></p>
+        <div class="preview-actions">
+          <a class="solid-btn" id="preview-download" download></a>
+          <a class="text-link" id="preview-fullscreen" target="_blank" rel="noopener">Abrir<span>&nbsp;em nova aba</span></a>
+        </div>
+      </aside>
+      <div class="preview-reader">
         <div class="preview-toolbar">
           <div class="pager">
             <button type="button" id="page-prev">Anterior</button>
@@ -236,13 +179,10 @@
             <span id="zoom-indicator">100%</span>
             <button type="button" id="zoom-in" aria-label="Aumentar zoom">+</button>
           </div>
-          <div class="preview-actions">
-            <a class="text-link" id="preview-fullscreen" target="_blank" rel="noopener">Abrir em nova aba</a>
-            <a class="download-cta" id="preview-download" download>Descarregar PDF</a>
-          </div>
         </div>
-        <div class="preview-stage" id="preview-stage">
+        <div class="preview-stage" id="preview-stage" tabindex="0" aria-label="Página do documento">
           <p class="preview-status" id="preview-status" role="status">A carregar o PDF…</p>
+          <img class="preview-cover" id="preview-cover" alt="" hidden />
           <canvas id="preview-canvas" hidden></canvas>
           <iframe id="preview-iframe" class="preview-iframe" title="Pré-visualização do PDF" hidden></iframe>
           <img id="preview-image" class="preview-image" alt="" hidden />

@@ -1,52 +1,117 @@
+import "@fontsource-variable/archivo/wdth.css";
+import "./styles.css";
+import { AREAS, areaKey } from "./areas.js";
+import { diagram } from "./diagrams.js";
+import { createDocumentViewer } from "./doc-viewer.js";
+import { DEFAULT_FILTERS, hashForDoc, hashForFilters, parseFilters, parseLocationHash } from "./nav.js";
+import { downloadFromUrl, resolveDocUrl } from "./docs-url.js";
+import { downloadFilename, downloadLabel, formatBadge, previewMode } from "./preview.js";
 import {
+  buildSearchBlob,
+  buildVocabulary,
   calendarYears,
   complementaryInstitution,
+  correctQuery,
   filterCatalog,
   formatFileSize,
-  isStudyMaterial,
-  sortCatalog,
+  normalizeText,
   shortTypeLabel,
+  sortCatalog,
   subjectDisplayName,
   typeLabel,
   uniqueSorted,
   yearLabel,
-  buildSearchBlob,
+  yearSortValue,
 } from "./search.js";
-import { createDocumentViewer } from "./doc-viewer.js";
-import { hashForDoc, hashForView, parseLocationHash } from "./nav.js";
-import {
-  SUBJECT_BLURBS,
-  downloadFilename,
-  downloadLabel,
-  formatBadge,
-  orderedSubjects,
-  subjectShortName,
-} from "./preview.js";
-import { downloadFromUrl, resolveDocUrl } from "./docs-url.js";
 
-const TYPE_ORDER = [
+const TYPES = [
   { value: "", label: "Todos" },
   { value: "prova", label: "Provas" },
-  { value: "estudo", label: "Estudo" },
   { value: "ficha", label: "Fichas" },
   { value: "apontamento", label: "Apontamentos" },
 ];
+const CHUNK = 36;
 
-const state = {
-  query: "",
-  subject: "",
-  type: "",
-  year: "",
-  professor: "",
-  onlySolution: false,
-  includeComplementary: true,
-  sort: "recent",
-};
-
+const state = { ...DEFAULT_FILTERS };
+let layout = readLayout();
 let catalog = [];
+let vocabulary = [];
 let view = "inicio";
+let results = [];
+let shown = 0;
+let renderedKey = "";
+let urlTimer = 0;
 let lastFocus = null;
 let savedScroll = 0;
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  search: $("search-input"),
+  searchClear: $("search-clear"),
+  searchShortcut: $("search-shortcut"),
+  heroSearch: $("hero-search"),
+  heroForm: $("hero-search-form"),
+  heroStats: $("hero-stats"),
+  suggestions: $("suggestions"),
+  areas: $("areas"),
+  recentShelf: $("recent-shelf"),
+  solvedShelf: $("solved-shelf"),
+  subjects: $("facet-subjects"),
+  types: $("facet-types"),
+  years: $("facet-years"),
+  professor: $("filter-professor"),
+  solution: $("filter-solution"),
+  complementary: $("filter-complementary"),
+  filtersToggle: $("filters-toggle"),
+  filtersClose: $("filters-close"),
+  filtersCount: $("filters-count"),
+  filterPanel: $("filter-panel"),
+  sheetBackdrop: $("sheet-backdrop"),
+  activeFilters: $("active-filters"),
+  resultCount: $("result-count"),
+  correction: $("correction"),
+  sort: $("sort-select"),
+  list: $("doc-list"),
+  loadMore: $("load-more"),
+  empty: $("empty-state"),
+  emptyReset: $("empty-reset"),
+  home: $("home-view"),
+  archive: $("archive-view"),
+  background: document.querySelectorAll(".skip-link, .masthead, #conteudo, .site-footer"),
+  previewRoot: $("preview-root"),
+  previewClose: $("preview-close"),
+  previewTitle: $("preview-title"),
+  previewMeta: $("preview-meta"),
+  previewKeywords: $("preview-keywords"),
+  previewCover: $("preview-cover"),
+  previewFullscreen: $("preview-fullscreen"),
+  previewDownload: $("preview-download"),
+};
+
+const viewer = createDocumentViewer({
+  stage: $("preview-stage"),
+  canvas: $("preview-canvas"),
+  iframe: $("preview-iframe"),
+  imageEl: $("preview-image"),
+  originalEl: $("preview-original"),
+  statusEl: $("preview-status"),
+  pageIndicator: $("page-indicator"),
+  zoomIndicator: $("zoom-indicator"),
+  prevButton: $("page-prev"),
+  nextButton: $("page-next"),
+  zoomOutButton: $("zoom-out"),
+  zoomInButton: $("zoom-in"),
+});
+
+/* Utilitários */
+
+function readLayout() {
+  try {
+    return localStorage.getItem("vista") === "lista" ? "lista" : "capas";
+  } catch {
+    return "capas";
+  }
+}
 
 function assetUrl(path) {
   return `${import.meta.env.BASE_URL}${String(path).replace(/^\/+/, "")}`;
@@ -63,70 +128,13 @@ async function handleDownloadClick(event) {
   const filename = link.getAttribute("download") || "";
   if (!url) return;
   event.preventDefault();
+  event.stopPropagation();
   await downloadFromUrl(url, filename);
 }
 
-const els = {
-  search: document.getElementById("search-input"),
-  searchClear: document.getElementById("search-clear"),
-  searchShortcut: document.getElementById("search-shortcut"),
-  heroSearch: document.getElementById("hero-search"),
-  heroForm: document.getElementById("hero-search-form"),
-  heroStats: document.getElementById("hero-stats"),
-  subjectShelves: document.getElementById("subject-shelves"),
-  featuredShelf: document.getElementById("featured-shelf"),
-  subjectStrip: document.getElementById("subject-strip"),
-  facetSubjects: document.getElementById("facet-subjects"),
-  facetTypes: document.getElementById("facet-types"),
-  facetYears: document.getElementById("facet-years"),
-  professor: document.getElementById("filter-professor"),
-  solution: document.getElementById("filter-solution"),
-  complementary: document.getElementById("filter-complementary"),
-  filtersToggle: document.getElementById("filters-toggle"),
-  filtersClose: document.getElementById("filters-close"),
-  filtersCount: document.getElementById("filters-count"),
-  sidebar: document.getElementById("facet-sidebar"),
-  sheetBackdrop: document.getElementById("sheet-backdrop"),
-  activeFilters: document.getElementById("active-filters"),
-  resultCount: document.getElementById("result-count"),
-  sort: document.getElementById("sort-select"),
-  list: document.getElementById("doc-list"),
-  empty: document.getElementById("empty-state"),
-  emptyReset: document.getElementById("empty-reset"),
-  home: document.getElementById("home-view"),
-  archive: document.getElementById("archive-view"),
-  mobileTools: document.getElementById("mobile-tools"),
-  background: document.querySelectorAll(
-    ".skip-link, .topbar, .mobile-nav, .home, .mobile-tools, .workspace, .site-footer",
-  ),
-  previewRoot: document.getElementById("preview-root"),
-  previewBackdrop: document.getElementById("preview-backdrop"),
-  previewClose: document.getElementById("preview-close"),
-  previewTitle: document.getElementById("preview-title"),
-  previewMeta: document.getElementById("preview-meta"),
-  previewKeywords: document.getElementById("preview-keywords"),
-  previewFullscreen: document.getElementById("preview-fullscreen"),
-  previewDownload: document.getElementById("preview-download"),
-  pagePrev: document.getElementById("page-prev"),
-  pageNext: document.getElementById("page-next"),
-  zoomOut: document.getElementById("zoom-out"),
-  zoomIn: document.getElementById("zoom-in"),
-};
-
-const viewer = createDocumentViewer({
-  stage: document.getElementById("preview-stage"),
-  canvas: document.getElementById("preview-canvas"),
-  iframe: document.getElementById("preview-iframe"),
-  imageEl: document.getElementById("preview-image"),
-  originalEl: document.getElementById("preview-original"),
-  statusEl: document.getElementById("preview-status"),
-  pageIndicator: document.getElementById("page-indicator"),
-  zoomIndicator: document.getElementById("zoom-indicator"),
-  prevButton: els.pagePrev,
-  nextButton: els.pageNext,
-  zoomOutButton: els.zoomOut,
-  zoomInButton: els.zoomIn,
-});
+function coverUrl(item) {
+  return previewMode(item) === "original" ? "" : assetUrl(`thumbs/${item.id}.webp`);
+}
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -136,190 +144,219 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
-function countBy(predicate) {
-  return catalog.filter(predicate).length;
-}
-
-function countLabel(count, singular, plural) {
-  return `${count} ${count === 1 ? singular : plural}`;
+function plural(count) {
+  return count === 1 ? "1 documento" : `${count} documentos`;
 }
 
 function yearDisplay(item) {
-  if (item.year) return item.year;
+  if (item.year) return String(item.year).replace("-", "/");
   if (item.years_covered?.length) {
     const years = item.years_covered.map(Number);
     return `${Math.min(...years)}–${Math.max(...years)}`;
   }
-  return "—";
+  return "s/d";
 }
 
-function coverTypeLabel(type) {
-  if (type === "apontamento") return "Notas";
-  return shortTypeLabel(type);
+function pagesLabel(item) {
+  if (!item.page_count) return null;
+  return item.page_count === 1 ? "1 página" : `${item.page_count} páginas`;
 }
 
-function metadataLine(item) {
-  const pages = item.page_count === 1 ? "1 pág." : item.page_count ? `${item.page_count} págs.` : null;
-  const bits = [
+function fileLabel(item) {
+  return [pagesLabel(item), formatBadge(item), formatFileSize(item.web_file_size_bytes ?? item.file_size_bytes)]
+    .filter(Boolean)
+    .join(", ");
+}
+
+function boardHtml(item) {
+  const cover = coverUrl(item);
+  return cover
+    ? `<img src="${escapeHtml(cover)}" alt="" loading="lazy" decoding="async" />`
+    : `${diagram(item.subject)}<span class="board-format">${escapeHtml(formatBadge(item))}</span>`;
+}
+
+function documentCard(item) {
+  const id = escapeHtml(item.id);
+  const title = escapeHtml(item.title);
+  const details = [
     subjectDisplayName(item.subject),
-    item.professor ? `Prof. ${item.professor}` : null,
-    item.exam_phase,
-    pages,
-    formatBadge(item),
-    formatFileSize(item.web_file_size_bytes ?? item.file_size_bytes),
+    item.professor,
+    item.is_external ? complementaryInstitution(item) : null,
+    pagesLabel(item),
   ].filter(Boolean);
-  if (item.is_external) bits.push(`Complementar (${complementaryInstitution(item)})`);
-  return bits.join(" · ");
+  return `
+    <article class="doc a-${areaKey(item.subject)}" data-id="${id}">
+      <div class="doc-board">
+        ${boardHtml(item)}
+        ${item.has_solution ? `<span class="doc-solved">Com resolução</span>` : ""}
+      </div>
+      <div class="doc-text">
+        <p class="doc-kind">${escapeHtml(shortTypeLabel(item.type))}<span>${escapeHtml(yearDisplay(item))}</span></p>
+        <h3 class="doc-title"><button type="button" data-preview="${id}">${title}</button></h3>
+        <p class="doc-meta">${escapeHtml(details.join(", "))}</p>
+      </div>
+      <a class="doc-download" href="${escapeHtml(documentUrl(item))}" download="${escapeHtml(downloadFilename(item))}" aria-label="Descarregar ${title}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m-6-6 6 6 6-6M5 20h14" /></svg>
+      </a>
+    </article>
+  `;
 }
 
-function spineHeight(item, index) {
-  const pages = Number(item.page_count) || 8;
-  const base = 58 + Math.min(52, Math.round(Math.log2(pages + 1) * 10));
-  return `${base + ((index * 7) % 11)}px`;
-}
+/* Página inicial */
 
-function currentSearchField() {
-  return view === "inicio" ? els.heroSearch : els.search;
-}
+function renderHome() {
+  const subjects = new Set(catalog.map((item) => item.subject));
+  els.heroStats.textContent = `${plural(catalog.length)} de ${subjects.size} disciplinas, para ler aqui ou descarregar.`;
 
-function syncSearchFields(value) {
-  if (els.search.value !== value) els.search.value = value;
-  if (els.heroSearch.value !== value) els.heroSearch.value = value;
-}
-
-function updatePlaceholders() {
-  const mobile = window.matchMedia("(max-width: 767px)").matches;
-  const headerPlaceholder = mobile
-    ? "Pesquisar o arquivo…"
-    : "Pesquisar o arquivo…";
-  const heroPlaceholder = mobile
-    ? "Disciplina, professor, ano ou prova…"
-    : "Pesquisar por disciplina, professor, ano ou título da prova…";
-  els.search.placeholder = headerPlaceholder;
-  els.heroSearch.placeholder = heroPlaceholder;
-}
-
-function populateFacets() {
-  const subjects = [
-    { value: "", label: "Todas", count: catalog.length },
-    ...orderedSubjects(catalog).map((subject) => ({
-      value: subject,
-      label: subjectDisplayName(subject),
-      count: countBy((item) => item.subject === subject),
-    })),
-  ];
-
-  els.facetSubjects.innerHTML = subjects
-    .map(
-      (subject) => `
-        <button type="button" class="facet-item" data-subject="${escapeHtml(subject.value)}">
-          <span>${escapeHtml(subject.label)}</span>
-          <span class="facet-count">${subject.count}</span>
-        </button>
-      `,
-    )
-    .join("");
-
-  els.subjectStrip.innerHTML = subjects
-    .map(
-      (subject) => `
-        <button type="button" class="subject-pill" data-subject="${escapeHtml(subject.value)}">
-          ${escapeHtml(subject.label === "Todas" ? "Todas" : subjectShortName(subject.value))}
-        </button>
-      `,
-    )
-    .join("");
-
-  els.facetTypes.innerHTML = TYPE_ORDER.map((type) => {
-    const count =
-      type.value === "estudo"
-        ? countBy((item) => isStudyMaterial(item))
-        : type.value
-          ? countBy((item) => item.type === type.value)
-          : catalog.length;
+  els.areas.innerHTML = AREAS.map((area) => {
+    const present = area.subjects.filter((subject) => subjects.has(subject));
     return `
-      <button type="button" class="facet-item" data-type="${escapeHtml(type.value)}">
-        <span>${escapeHtml(type.label)}</span>
-        <span class="facet-count">${count}</span>
-      </button>
+      <section class="area a-${area.key}">
+        <h2>${escapeHtml(area.name)}</h2>
+        <div class="area-drawing" data-subject="${escapeHtml(present[0])}">${diagram(present[0])}</div>
+        <ul>
+          ${present
+            .map(
+              (subject) => `
+                <li>
+                  <a href="${escapeHtml(hashForFilters({ ...DEFAULT_FILTERS, subject }))}" data-drawing="${escapeHtml(subject)}">
+                    ${escapeHtml(subjectDisplayName(subject))}
+                    <span>${catalog.filter((item) => item.subject === subject).length}</span>
+                  </a>
+                </li>
+              `,
+            )
+            .join("")}
+        </ul>
+      </section>
     `;
   }).join("");
 
-  const years = calendarYears(catalog);
-  els.facetYears.innerHTML = [
-    ...years.map(
-      (year) => `<button type="button" class="year-chip" data-year="${escapeHtml(year)}">${escapeHtml(year)}</button>`,
-    ),
-    `<button type="button" class="year-chip" data-year="__none__">s/d</button>`,
-  ].join("");
-
-  els.professor.innerHTML = `<option value="">Todos</option>`;
-  for (const professor of uniqueSorted(catalog.map((item) => item.professor))) {
-    const option = document.createElement("option");
-    option.value = professor;
-    option.textContent = professor;
-    els.professor.append(option);
-  }
+  const exams = sortCatalog(catalog.filter((item) => item.type === "prova"), "recent");
+  const onePerSubject = (items) => {
+    const seen = new Set();
+    return items.filter((item) => !seen.has(item.subject) && seen.add(item.subject));
+  };
+  const recent = onePerSubject(exams).slice(0, 10);
+  const solved = onePerSubject(exams.filter((item) => item.has_solution && !recent.includes(item))).slice(0, 10);
+  els.recentShelf.innerHTML = recent.map(documentCard).join("");
+  els.solvedShelf.innerHTML = solved.map(documentCard).join("");
 }
 
-function renderHomepage() {
-  const provas = countBy((item) => item.type === "prova");
-  const estudo = countBy((item) => isStudyMaterial(item));
-  els.heroStats.textContent = `${catalog.length} documentos · ${provas} provas e exames · ${estudo} apontamentos e exercícios`;
+// O desenho da área muda para o da disciplina apontada.
+function showDrawing(event) {
+  const link = event.target.closest?.("[data-drawing]");
+  if (!link) return;
+  const drawing = link.closest(".area").querySelector(".area-drawing");
+  if (drawing.dataset.subject === link.dataset.drawing) return;
+  drawing.dataset.subject = link.dataset.drawing;
+  drawing.innerHTML = diagram(link.dataset.drawing);
+}
 
-  els.subjectShelves.innerHTML = orderedSubjects(catalog)
-    .map((subject) => {
-      const items = catalog.filter((item) => item.subject === subject);
-      const provaCount = items.filter((item) => item.type === "prova").length;
-      const studyCount = items.filter((item) => isStudyMaterial(item)).length;
-      const spines = sortCatalog(items, "recent")
-        .slice(0, 10)
-        .map(
-          (item, index) =>
-            `<span class="shelf-spine ${escapeHtml(item.type)}" style="height:${spineHeight(item, index)}"></span>`,
-        )
-        .join("");
-      return `
-        <button type="button" class="subject-shelf" data-open-subject="${escapeHtml(subject)}">
-          <span class="shelf-case"><span class="shelf-spines">${spines}</span><span class="shelf-board"></span></span>
-          <span class="shelf-copy">
-            <h3>${escapeHtml(subjectDisplayName(subject))}</h3>
-            <p>${escapeHtml(SUBJECT_BLURBS[subject] ?? "")}</p>
-            <span class="shelf-counts">
-              <span>${countLabel(items.length, "documento", "documentos")}</span>
-              <span>${countLabel(provaCount, "prova", "provas")}</span>
-              <span>${studyCount} de estudo</span>
-            </span>
-          </span>
-        </button>
-      `;
-    })
-    .join("");
+/* Sugestões */
 
-  const featured = sortCatalog(
-    catalog.filter((item) => item.type === "prova"),
-    "recent",
-  ).slice(0, 8);
+let activeSuggestion = -1;
 
-  els.featuredShelf.innerHTML = featured
-    .map((item) => {
-      const professor = item.professor ? `Prof. ${item.professor}` : "Professor não indicado";
-      return `
-        <button type="button" class="booklet ${escapeHtml(item.type)}" data-preview="${escapeHtml(item.id)}">
-          <span class="booklet-spine" aria-hidden="true"></span>
-          <span class="booklet-cover">
-            <span class="booklet-type">${escapeHtml(shortTypeLabel(item.type))}</span>
-            <span class="booklet-title">${escapeHtml(item.title)}</span>
-            <span class="booklet-meta">${escapeHtml(subjectDisplayName(item.subject))}<br>${escapeHtml(professor)}<br>${escapeHtml(yearDisplay(item))}</span>
-          </span>
-        </button>
-      `;
-    })
-    .join("");
+function renderSuggestions() {
+  const typed = els.heroSearch.value.trim();
+  activeSuggestion = -1;
+  els.heroSearch.removeAttribute("aria-activedescendant");
+  if (typed.length < 2) return hideSuggestions();
 
-  if (!document.querySelector(".featured-board")) {
-    els.featuredShelf.insertAdjacentHTML("afterend", `<div class="featured-board" aria-hidden="true"></div>`);
+  const corrected = correctQuery(catalog, vocabulary, typed);
+  const query = corrected || typed;
+  const matches = sortCatalog(filterCatalog(catalog, { ...DEFAULT_FILTERS, query }), "recent");
+  const words = normalizeText(query).split(/\s+/);
+  const byName = (name) => words.every((word) => normalizeText(name).includes(word));
+  const options = [];
+  for (const subject of AREAS.flatMap((area) => area.subjects)) {
+    if (byName(`${subject} ${subjectDisplayName(subject)}`)) {
+      options.push({ hash: hashForFilters({ ...DEFAULT_FILTERS, subject }), label: subjectDisplayName(subject), note: "Disciplina", area: areaKey(subject) });
+    }
   }
+  for (const professor of uniqueSorted(catalog.map((item) => item.professor))) {
+    if (byName(professor)) options.push({ hash: hashForFilters({ ...DEFAULT_FILTERS, professor }), label: professor, note: "Professor" });
+  }
+  const list = [
+    ...options.slice(0, 3),
+    ...matches.slice(0, 5).map((item) => ({
+      id: item.id,
+      label: item.title,
+      note: `${shortTypeLabel(item.type)}, ${yearDisplay(item)}`,
+      area: areaKey(item.subject),
+    })),
+  ];
+  if (matches.length) {
+    list.push({ hash: hashForFilters({ ...DEFAULT_FILTERS, query }), label: matches.length === 1 ? "Ver o resultado no arquivo" : `Ver os ${matches.length} resultados`, all: true });
+  }
+
+  els.suggestions.innerHTML =
+    (corrected ? `<p>Sem resultados para “${escapeHtml(typed)}”. Sugestões para “${escapeHtml(corrected)}”.</p>` : "") +
+    (list.length ? "" : `<p>Nada encontrado. Experimente o nome da disciplina ou do professor.</p>`) +
+    list
+      .map(
+        (entry, index) => `
+          <div role="option" id="suggestion-${index}" aria-selected="false" class="${entry.area ? `a-${entry.area}` : ""} ${entry.all ? "is-all" : ""}"
+            ${entry.id ? `data-preview="${escapeHtml(entry.id)}"` : `data-hash="${escapeHtml(entry.hash)}"`}>
+            <span>${escapeHtml(entry.label)}</span>${entry.note ? `<small>${escapeHtml(entry.note)}</small>` : ""}
+          </div>
+        `,
+      )
+      .join("");
+  els.suggestions.hidden = false;
+  els.heroSearch.setAttribute("aria-expanded", "true");
+}
+
+function hideSuggestions() {
+  els.suggestions.hidden = true;
+  els.heroSearch.setAttribute("aria-expanded", "false");
+}
+
+function moveSuggestion(step) {
+  const options = [...els.suggestions.querySelectorAll("[role=option]")];
+  if (els.suggestions.hidden || !options.length) return;
+  activeSuggestion = (activeSuggestion + step + options.length + (activeSuggestion < 0 && step < 0 ? 1 : 0)) % options.length;
+  options.forEach((option, index) => option.setAttribute("aria-selected", String(index === activeSuggestion)));
+  els.heroSearch.setAttribute("aria-activedescendant", options[activeSuggestion].id);
+  options[activeSuggestion].scrollIntoView({ block: "nearest" });
+}
+
+function chooseSuggestion(option) {
+  hideSuggestions();
+  if (option.dataset.preview) openPreview(option.dataset.preview);
+  else goTo(option.dataset.hash);
+}
+
+/* Arquivo: filtros */
+
+function buildFacets() {
+  const button = (facet, value, label) =>
+    `<button type="button" data-${facet}="${escapeHtml(value)}">${escapeHtml(label)} <span data-count></span></button>`;
+
+  els.subjects.innerHTML = AREAS.map(
+    (area) => `
+      <div class="subject-group a-${area.key}" role="group" aria-label="${escapeHtml(area.name)}">
+        <strong>${escapeHtml(area.name)}</strong>
+        <div>${area.subjects.map((subject) => button("subject", subject, subjectDisplayName(subject))).join("")}</div>
+      </div>
+    `,
+  ).join("");
+  els.types.innerHTML = TYPES.map((type) => button("type", type.value, type.label)).join("");
+  els.years.innerHTML = [...calendarYears(catalog).reverse(), "__none__"]
+    .map(
+      (year) => `
+        <button type="button" data-year="${escapeHtml(year)}">
+          <span class="year-bar"></span><span class="year-label">${year === "__none__" ? "s/d" : escapeHtml(year)}</span>
+        </button>
+      `,
+    )
+    .join("");
+  els.complementary.closest("label").hidden = !catalog.some((item) => item.is_external);
+  els.professor.innerHTML =
+    `<option value="">Todos os professores</option>` +
+    uniqueSorted(catalog.map((item) => item.professor))
+      .map((professor) => `<option value="${escapeHtml(professor)}">${escapeHtml(professor)}</option>`)
+      .join("");
 }
 
 function activeFilters() {
@@ -330,160 +367,130 @@ function activeFilters() {
   if (state.year) chips.push({ key: "year", label: state.year === "__none__" ? "Sem data" : state.year });
   if (state.professor) chips.push({ key: "professor", label: state.professor });
   if (state.onlySolution) chips.push({ key: "onlySolution", label: "Só com resolução" });
-  if (!state.includeComplementary) chips.push({ key: "includeComplementary", label: "Sem complementar" });
+  if (!state.includeComplementary) chips.push({ key: "includeComplementary", label: "Sem material externo" });
   return chips;
 }
 
-function syncControls() {
+// Cada contagem mostra quantos documentos restam ao escolher essa opção.
+function updateFacet(facet, filters) {
+  const base = filterCatalog(catalog, { ...filters, [facet]: "" });
+  const buttons = [...els.archive.querySelectorAll(`button[data-${facet}]`)];
+  const counts = buttons.map((button) => filterCatalog(base, { ...DEFAULT_FILTERS, [facet]: button.dataset[facet] }).length);
+  const highest = Math.max(1, ...counts);
+  buttons.forEach((button, index) => {
+    const pressed = button.dataset[facet] === state[facet];
+    button.setAttribute("aria-pressed", String(pressed));
+    button.disabled = counts[index] === 0 && !pressed && button.dataset[facet] !== "";
+    const label = button.querySelector("[data-count]");
+    if (label) label.textContent = counts[index];
+    else {
+      const name = button.dataset.year === "__none__" ? "Sem data" : button.dataset.year;
+      button.title = `${name}: ${plural(counts[index])}`;
+      button.setAttribute("aria-label", button.title);
+      button.querySelector(".year-bar").style.setProperty("--h", (counts[index] / highest).toFixed(3));
+    }
+  });
+}
+
+function syncControls(filters) {
   els.searchClear.hidden = !state.query;
   els.searchShortcut.hidden = Boolean(state.query);
+  if (els.search.value !== state.query) els.search.value = state.query;
   els.solution.checked = state.onlySolution;
   els.complementary.checked = state.includeComplementary;
   els.professor.value = state.professor;
   els.sort.value = state.sort;
-  syncSearchFields(state.query);
-
-  for (const button of document.querySelectorAll("[data-subject]")) {
-    button.classList.toggle("is-active", button.dataset.subject === state.subject);
-  }
-  for (const button of document.querySelectorAll("[data-type]")) {
-    button.classList.toggle("is-active", button.dataset.type === state.type);
-  }
-  for (const button of document.querySelectorAll("[data-year]")) {
-    button.classList.toggle("is-active", button.dataset.year === state.year);
-  }
-  for (const button of document.querySelectorAll("[data-nav]")) {
-    if (button.dataset.nav === "inicio") {
-      button.classList.toggle("is-active", view === "inicio");
-    } else if (button.dataset.nav === "arquivo") {
-      button.classList.toggle("is-active", view === "arquivo" && !state.type);
-    }
-  }
-  for (const button of document.querySelectorAll("[data-shortcut]")) {
-    button.classList.toggle("is-active", view === "arquivo" && state.type === button.dataset.shortcut);
-  }
+  for (const facet of ["subject", "type", "year"]) updateFacet(facet, filters);
+  els.subjects.classList.toggle("has-active", Boolean(state.subject));
 
   const chips = activeFilters();
   els.activeFilters.hidden = chips.length === 0;
   els.activeFilters.innerHTML = chips
-    .map((chip) => `<button type="button" class="filter-chip" data-clear="${chip.key}">${escapeHtml(chip.label)} ×</button>`)
+    .map(
+      (chip) =>
+        `<button type="button" class="filter-chip" data-clear="${chip.key}" aria-label="Remover filtro: ${escapeHtml(chip.label)}">${escapeHtml(chip.label)} <span aria-hidden="true">×</span></button>`,
+    )
     .join("");
-
-  const facetCount = chips.filter((chip) => chip.key !== "query").length;
-  els.filtersCount.hidden = facetCount === 0;
-  els.filtersCount.textContent = String(facetCount);
+  const inPanel = chips.filter((chip) => !["query", "subject", "type"].includes(chip.key)).length;
+  els.filtersCount.hidden = inPanel === 0;
+  els.filtersCount.textContent = String(inPanel);
 }
 
-function currentResults() {
-  return sortCatalog(
-    filterCatalog(catalog, {
-      ...state,
-      professor: state.professor,
-    }),
-    state.sort,
-  );
+/* Arquivo: resultados */
+
+function groupLabel(item) {
+  return state.sort === "alpha" ? "A–Z" : String(yearSortValue(item) || "s/d");
 }
 
-function renderCards(items) {
-  els.list.innerHTML = items
-    .map((item) => {
-      const type = shortTypeLabel(item.type);
-      return `
-        <article class="doc-card" data-id="${escapeHtml(item.id)}">
-          <button type="button" class="doc-cover ${escapeHtml(item.type)}" data-preview="${escapeHtml(item.id)}" aria-label="Abrir ${escapeHtml(item.title)}">
-            <span class="cover-spine" aria-hidden="true"></span>
-            <span class="cover-face">
-              <span class="cover-kicker">${escapeHtml(coverTypeLabel(item.type))}</span>
-              <span class="cover-year">${escapeHtml(yearDisplay(item))}</span>
-            </span>
-          </button>
-          <div class="doc-main">
-            <h2 class="doc-title"><button type="button" data-preview="${escapeHtml(item.id)}">${escapeHtml(item.title)}</button></h2>
-            <p class="doc-meta">${escapeHtml(metadataLine(item))}</p>
-            <div class="doc-tags">
-              <span class="type-line"><span class="type-dot ${escapeHtml(item.type)}"></span>${escapeHtml(type)}</span>
-              <span class="year-pill">${escapeHtml(yearDisplay(item))}</span>
-              ${item.has_solution ? `<span class="solution-note">Com resolução</span>` : ""}
-            </div>
-          </div>
-          <div class="doc-actions">
-            <button type="button" class="ghost-btn" data-preview="${escapeHtml(item.id)}">Abrir</button>
-            <a class="icon-download" href="${escapeHtml(documentUrl(item))}" download="${escapeHtml(downloadFilename(item))}" aria-label="Descarregar ${escapeHtml(item.title)}">Descarregar</a>
-          </div>
-        </article>
-      `;
-    })
-    .join("");
+// Acrescenta mais um lote, continuando o grupo do ano em curso.
+function renderMore() {
+  const batch = results.slice(shown, shown + CHUNK);
+  for (const item of batch) {
+    const label = groupLabel(item);
+    let group = els.list.lastElementChild;
+    if (group?.dataset.label !== label) {
+      const total = results.filter((entry) => groupLabel(entry) === label).length;
+      els.list.insertAdjacentHTML(
+        "beforeend",
+        `<section class="group" data-label="${label}">
+          <header class="group-head"><h2>${label}</h2><p>${label === "s/d" ? "Sem data, " : ""}${plural(total)}</p></header>
+          <div class="group-docs"></div>
+        </section>`,
+      );
+      group = els.list.lastElementChild;
+    }
+    group.lastElementChild.insertAdjacentHTML("beforeend", documentCard(item));
+  }
+  shown += batch.length;
+  els.loadMore.hidden = shown >= results.length;
 }
 
 function applyFilters() {
-  const results = currentResults();
-  renderCards(results);
+  clearTimeout(urlTimer);
+  urlTimer = setTimeout(writeUrl, 250);
+  const corrected = state.query ? correctQuery(catalog, vocabulary, state.query) : "";
+  const filters = corrected ? { ...state, query: corrected } : state;
+  results = sortCatalog(filterCatalog(catalog, filters), state.sort);
+  renderedKey = hashForFilters(state);
+  shown = 0;
+  els.list.innerHTML = "";
+  els.list.dataset.layout = layout;
+  renderMore();
+  els.correction.hidden = !corrected;
+  els.correction.textContent = corrected ? `Sem resultados para “${state.query}”. A mostrar “${corrected}”.` : "";
   els.empty.hidden = results.length > 0;
   els.list.hidden = results.length === 0;
   els.resultCount.textContent =
-    results.length === catalog.length ? `${catalog.length} documentos` : `${results.length} de ${catalog.length}`;
-  syncControls();
+    results.length === catalog.length ? plural(catalog.length) : `${results.length} de ${plural(catalog.length)}`;
+  syncControls(filters);
 }
 
-function setView(next, { updateHistory = false, replace = false } = {}) {
-  view = next === "arquivo" ? "arquivo" : "inicio";
-  document.body.dataset.view = view;
-  els.home.hidden = view !== "inicio";
-  els.archive.hidden = view !== "arquivo";
-  els.mobileTools.hidden = view !== "arquivo";
-  if (updateHistory) {
-    const hash = hashForView(view);
-    const url = `${location.pathname}${location.search}${hash}`;
-    if (replace) history.replaceState({ view }, "", url);
-    else history.pushState({ view }, "", url);
+function setFilter(changes) {
+  Object.assign(state, changes);
+  const top = els.archive.querySelector(".filterbar").offsetTop - document.querySelector(".masthead").offsetHeight;
+  applyFilters();
+  if (window.scrollY > top) window.scrollTo(0, Math.max(0, top));
+}
+
+function setLayout(next) {
+  layout = next;
+  try {
+    localStorage.setItem("vista", next);
+  } catch {
+    // Sem armazenamento local, a vista só dura esta visita.
   }
-  syncControls();
+  els.list.dataset.layout = next;
+  syncLayout();
 }
 
-function openArchive(overrides = {}, { replace = false } = {}) {
-  Object.assign(state, overrides);
-  setView("arquivo", { updateHistory: true, replace });
-  applyFilters();
-  window.scrollTo(0, 0);
-}
-
-function openHome({ replace = false } = {}) {
-  setView("inicio", { updateHistory: true, replace });
-  window.scrollTo(0, 0);
-}
-
-function clearFilter(key) {
-  if (key === "query") {
-    state.query = "";
-    syncSearchFields("");
-  } else if (key === "onlySolution") {
-    state.onlySolution = false;
-  } else if (key === "includeComplementary") {
-    state.includeComplementary = true;
-  } else {
-    state[key] = "";
+function syncLayout() {
+  for (const button of els.archive.querySelectorAll("[data-layout]")) {
+    if (button.tagName === "BUTTON") button.setAttribute("aria-pressed", String(button.dataset.layout === layout));
   }
-  applyFilters();
-}
-
-function resetFilters() {
-  Object.assign(state, {
-    query: "",
-    subject: "",
-    type: "",
-    year: "",
-    professor: "",
-    onlySolution: false,
-    includeComplementary: true,
-  });
-  syncSearchFields("");
-  applyFilters();
-  currentSearchField().focus();
 }
 
 function openSheet() {
-  els.sidebar.classList.add("is-open");
+  els.filterPanel.classList.add("is-open");
   els.sheetBackdrop.hidden = false;
   document.body.classList.add("sheet-open");
   els.filtersToggle.setAttribute("aria-expanded", "true");
@@ -491,37 +498,78 @@ function openSheet() {
 }
 
 function closeSheet() {
-  if (!els.sidebar.classList.contains("is-open")) return;
-  els.sidebar.classList.remove("is-open");
+  if (!els.filterPanel.classList.contains("is-open")) return;
+  els.filterPanel.classList.remove("is-open");
   els.sheetBackdrop.hidden = true;
   document.body.classList.remove("sheet-open");
   els.filtersToggle.setAttribute("aria-expanded", "false");
   els.filtersToggle.focus();
 }
 
-function previewMetaLine(item) {
-  const bits = [
-    typeLabel(item.type),
-    subjectDisplayName(item.subject),
-    yearLabel(item),
-    item.professor ? `Prof. ${item.professor}` : "Professor não indicado",
-    item.exam_phase,
-    item.has_solution ? "Com resolução" : "Sem resolução",
-    item.page_count ? `${item.page_count} pág.` : null,
-    formatBadge(item),
-    formatFileSize(item.web_file_size_bytes ?? item.file_size_bytes),
-  ].filter(Boolean);
-  if (item.is_external) bits.push(`Complementar (${item.source_institution})`);
-  return bits.join(" · ");
+/* Navegação */
+
+function writeUrl() {
+  clearTimeout(urlTimer);
+  if (view === "arquivo" && els.previewRoot.hidden) history.replaceState(null, "", hashForFilters(state));
 }
 
-function documentIdFromHash() {
-  return parseLocationHash(location.hash).docId;
+function setView(next) {
+  view = next;
+  document.body.dataset.view = next;
+  els.home.hidden = next !== "inicio";
+  els.archive.hidden = next !== "arquivo";
+  for (const link of document.querySelectorAll(".site-nav [data-nav]")) {
+    if (link.dataset.nav === next) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
 }
 
-function openPreview(id) {
-  history.pushState({ preview: true, view }, "", hashForDoc(id));
-  showPreview(id);
+function goTo(hash) {
+  writeUrl();
+  history.pushState(null, "", hash || location.pathname + location.search);
+  syncFromUrl();
+  window.scrollTo(0, 0);
+}
+
+function syncFromUrl() {
+  const { view: next, docId } = parseLocationHash(location.hash);
+  if (docId && catalog.some((item) => item.id === docId)) {
+    showPreview(docId);
+    return;
+  }
+  hidePreview();
+  if (next && next !== view) setView(next);
+  if (view === "arquivo" && location.hash !== "#conteudo") {
+    const filters = parseFilters(location.hash);
+    if (hashForFilters(filters) !== renderedKey) {
+      Object.assign(state, filters);
+      applyFilters();
+    }
+  }
+}
+
+/* Leitor */
+
+function openPreview(id, image) {
+  writeUrl();
+  history.pushState({ preview: true }, "", hashForDoc(id));
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!image || !document.startViewTransition || calm) {
+    showPreview(id);
+    return;
+  }
+  // A capa escolhida cresce até à página do leitor.
+  image.style.viewTransitionName = "capa";
+  const transition = document.startViewTransition(() => {
+    image.style.viewTransitionName = "";
+    if (parseLocationHash(location.hash).docId !== id) return;
+    showPreview(id);
+    els.previewCover.style.viewTransitionName = "capa";
+  });
+  transition.ready.catch(() => {});
+  transition.finished.finally(() => {
+    els.previewCover.style.viewTransitionName = "";
+  });
 }
 
 function closePreview() {
@@ -529,18 +577,22 @@ function closePreview() {
   if (history.state?.preview) {
     history.back();
   } else {
-    history.replaceState({ view }, "", `${location.pathname}${location.search}${hashForView(view)}`);
+    history.replaceState(null, "", view === "arquivo" ? hashForFilters(state) : location.pathname + location.search);
     hidePreview();
   }
 }
 
-function syncFromUrl() {
-  const parsed = parseLocationHash(location.hash);
-  if (parsed.view) setView(parsed.view);
-  if (parsed.docId && catalog.some((item) => item.id === parsed.docId)) showPreview(parsed.docId);
-  else hidePreview();
-  if (view === "arquivo") applyFilters();
-  else syncControls();
+function previewDetails(item) {
+  return [
+    ["Disciplina", subjectDisplayName(item.subject)],
+    ["Tipo", typeLabel(item.type)],
+    ["Ano", yearLabel(item)],
+    ["Professor", item.professor ?? "Não indicado"],
+    ["Época", item.exam_phase],
+    ["Resolução", item.has_solution ? "Incluída" : "Não incluída"],
+    ["Origem", item.is_external ? complementaryInstitution(item) : null],
+    ["Ficheiro", fileLabel(item)],
+  ].filter(([, value]) => value);
 }
 
 function showPreview(id) {
@@ -551,9 +603,16 @@ function showPreview(id) {
     savedScroll = window.scrollY;
   }
   const url = documentUrl(item);
+  const cover = coverUrl(item);
+  els.previewRoot.className = `preview a-${areaKey(item.subject)}`;
   els.previewTitle.textContent = item.title;
-  els.previewMeta.textContent = previewMetaLine(item);
-  els.previewKeywords.textContent = (item.keywords ?? []).join(" · ");
+  els.previewMeta.innerHTML = previewDetails(item)
+    .map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`)
+    .join("");
+  els.previewKeywords.textContent = (item.keywords ?? []).join(", ");
+  els.previewCover.hidden = !cover;
+  if (cover) els.previewCover.src = cover;
+  else els.previewCover.removeAttribute("src");
   els.previewFullscreen.href = url;
   els.previewDownload.href = url;
   els.previewDownload.setAttribute("download", downloadFilename(item));
@@ -562,26 +621,14 @@ function showPreview(id) {
   document.body.classList.add("modal-open");
   for (const element of els.background) element.inert = true;
   els.previewClose.focus();
-  viewer.open(item, url, originalCardHtml(item, url));
+  viewer.open(item, url, originalHtml(item));
 }
 
-function originalCardHtml(item, url) {
-  const professor = item.professor ? `Prof. ${item.professor}` : "Professor não indicado";
-  const year = item.year || (item.years_covered?.length ? item.years_covered.join(", ") : "Sem data");
+function originalHtml(item) {
   return `
-    <div class="original-card">
-      <p class="original-kicker">Ficheiro original · ${escapeHtml(formatBadge(item))}</p>
-      <h3>${escapeHtml(item.title)}</h3>
-      <dl class="original-meta">
-        <div><dt>Disciplina</dt><dd>${escapeHtml(subjectDisplayName(item.subject))}</dd></div>
-        <div><dt>Professor</dt><dd>${escapeHtml(professor)}</dd></div>
-        <div><dt>Ano</dt><dd>${escapeHtml(year)}</dd></div>
-        <div><dt>Formato</dt><dd>${escapeHtml(formatBadge(item))}</dd></div>
-        <div><dt>Tamanho</dt><dd>${escapeHtml(formatFileSize(item.web_file_size_bytes ?? item.file_size_bytes))}</dd></div>
-      </dl>
-      <p class="original-note">Este original não tem pré-visualização no browser. Descarregue o ficheiro para o abrir na aplicação adequada.</p>
-      <a class="download-cta" href="${escapeHtml(url)}" download="${escapeHtml(downloadFilename(item))}">Descarregar ficheiro original</a>
-    </div>
+    ${diagram(item.subject)}
+    <h3>Este ficheiro ${escapeHtml(formatBadge(item))} não abre no navegador</h3>
+    <p>Descarregue-o para o abrir na aplicação adequada.</p>
   `;
 }
 
@@ -592,136 +639,100 @@ function hidePreview() {
   document.body.classList.remove("modal-open");
   for (const element of els.background) element.inert = false;
   window.scrollTo(0, savedScroll);
-  if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus({ preventScroll: true });
+  lastFocus?.focus?.({ preventScroll: true });
 }
 
-function submitSearch(query) {
-  state.query = query.trim();
-  syncSearchFields(state.query);
-  openArchive();
+/* Eventos */
+
+function onDocumentClick(event) {
+  if (event.target.closest("a[download]")) {
+    handleDownloadClick(event);
+    return;
+  }
+  if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+  const nav = event.target.closest("[data-nav]");
+  const internal = event.target.closest('a[href^="#arquivo"]');
+  if (nav || internal) {
+    event.preventDefault();
+    goTo((internal ?? nav).getAttribute("href").replace("./", ""));
+    return;
+  }
+  const card = event.target.closest(".doc");
+  if (card && !event.target.closest(".doc-download")) openPreview(card.dataset.id, card.querySelector(".doc-board img"));
 }
 
 function bindEvents() {
-  els.search.addEventListener("input", () => {
-    state.query = els.search.value;
-    applyFilters();
+  document.addEventListener("click", onDocumentClick);
+  els.areas.addEventListener("pointerover", showDrawing);
+  els.areas.addEventListener("focusin", showDrawing);
+
+  els.heroSearch.addEventListener("input", renderSuggestions);
+  els.heroSearch.addEventListener("focus", renderSuggestions);
+  els.heroSearch.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      moveSuggestion(event.key === "ArrowDown" ? 1 : -1);
+    } else if (event.key === "Escape") {
+      hideSuggestions();
+    }
   });
-  els.searchClear.addEventListener("click", () => {
-    state.query = "";
-    syncSearchFields("");
-    els.search.focus();
-    applyFilters();
+  els.suggestions.addEventListener("pointerdown", (event) => event.preventDefault());
+  els.suggestions.addEventListener("click", (event) => {
+    const option = event.target.closest("[role=option]");
+    if (option) chooseSuggestion(option);
+  });
+  els.heroForm.addEventListener("focusout", (event) => {
+    if (!els.heroForm.contains(event.relatedTarget)) hideSuggestions();
   });
   els.heroForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    submitSearch(els.heroSearch.value);
+    const option = els.suggestions.querySelector('[aria-selected="true"]');
+    if (option && !els.suggestions.hidden) chooseSuggestion(option);
+    else goTo(hashForFilters({ ...DEFAULT_FILTERS, query: els.heroSearch.value.trim() }));
   });
-  els.professor.addEventListener("change", () => {
-    state.professor = els.professor.value;
-    applyFilters();
+
+  els.search.addEventListener("input", () => setFilter({ query: els.search.value }));
+  els.searchClear.addEventListener("click", () => {
+    setFilter({ query: "" });
+    els.search.focus();
   });
-  els.solution.addEventListener("change", () => {
-    state.onlySolution = els.solution.checked;
-    applyFilters();
-  });
-  els.complementary.addEventListener("change", () => {
-    state.includeComplementary = els.complementary.checked;
-    applyFilters();
-  });
-  els.sort.addEventListener("change", () => {
-    state.sort = els.sort.value;
-    applyFilters();
-  });
-  els.facetSubjects.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-subject]");
-    if (!button) return;
-    state.subject = button.dataset.subject;
-    applyFilters();
-  });
-  els.subjectStrip.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-subject]");
-    if (!button) return;
-    state.subject = button.dataset.subject;
-    applyFilters();
-  });
-  els.facetTypes.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-type]");
-    if (!button) return;
-    state.type = button.dataset.type;
-    applyFilters();
-  });
-  els.facetYears.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-year]");
-    if (!button) return;
-    state.year = state.year === button.dataset.year ? "" : button.dataset.year;
-    applyFilters();
-  });
+  for (const [container, facet] of [[els.subjects, "subject"], [els.types, "type"], [els.years, "year"]]) {
+    container.addEventListener("click", (event) => {
+      const button = event.target.closest(`[data-${facet}]`);
+      if (!button) return;
+      const value = button.dataset[facet];
+      setFilter({ [facet]: state[facet] === value ? "" : value });
+    });
+  }
+  els.professor.addEventListener("change", () => setFilter({ professor: els.professor.value }));
+  els.solution.addEventListener("change", () => setFilter({ onlySolution: els.solution.checked }));
+  els.complementary.addEventListener("change", () => setFilter({ includeComplementary: els.complementary.checked }));
+  els.sort.addEventListener("change", () => setFilter({ sort: els.sort.value }));
   els.activeFilters.addEventListener("click", (event) => {
-    const chip = event.target.closest("[data-clear]");
-    if (!chip) return;
-    clearFilter(chip.dataset.clear);
+    const key = event.target.closest("[data-clear]")?.dataset.clear;
+    if (key) setFilter({ [key]: DEFAULT_FILTERS[key] });
   });
+  els.archive.querySelector(".views").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-layout]");
+    if (button) setLayout(button.dataset.layout);
+  });
+  els.emptyReset.addEventListener("click", () => {
+    setFilter({ ...DEFAULT_FILTERS, sort: state.sort });
+    els.search.focus();
+  });
+  els.loadMore.addEventListener("click", renderMore);
+  new IntersectionObserver(([entry]) => entry.isIntersecting && renderMore(), { rootMargin: "900px" }).observe(els.loadMore);
+
   els.filtersToggle.addEventListener("click", openSheet);
   els.filtersClose.addEventListener("click", closeSheet);
   els.sheetBackdrop.addEventListener("click", closeSheet);
-  els.list.addEventListener("click", (event) => {
-    if (event.target.closest(".icon-download")) {
-      handleDownloadClick(event);
-      return;
-    }
-    const preview = event.target.closest("[data-preview]");
-    const card = event.target.closest(".doc-card");
-    const id = preview?.dataset.preview || card?.dataset.id;
-    if (id) openPreview(id);
-  });
-  els.featuredShelf.addEventListener("click", (event) => {
-    const preview = event.target.closest("[data-preview]");
-    if (preview) openPreview(preview.dataset.preview);
-  });
-  els.subjectShelves.addEventListener("click", (event) => {
-    const shelf = event.target.closest("[data-open-subject]");
-    if (!shelf) return;
-    openArchive({
-      query: "",
-      subject: shelf.dataset.openSubject,
-      type: "",
-      year: "",
-      professor: "",
-      onlySolution: false,
-    });
-  });
-  document.addEventListener("click", (event) => {
-    const nav = event.target.closest("[data-nav]");
-    if (nav) {
-      event.preventDefault();
-      if (nav.dataset.nav === "inicio") openHome();
-      else openArchive({ type: "", query: state.query });
-      return;
-    }
-    const shortcut = event.target.closest("[data-shortcut]");
-    if (!shortcut) return;
-    openArchive({
-      query: "",
-      subject: "",
-      type: shortcut.dataset.shortcut,
-      year: "",
-      professor: "",
-      onlySolution: false,
-    });
-  });
-  els.emptyReset.addEventListener("click", resetFilters);
-  window.addEventListener("popstate", syncFromUrl);
-  window.addEventListener("resize", updatePlaceholders);
+
   els.previewClose.addEventListener("click", closePreview);
-  els.previewBackdrop.addEventListener("click", closePreview);
-  els.previewDownload.addEventListener("click", handleDownloadClick);
-  els.previewRoot.addEventListener("click", (event) => {
-    if (event.target.closest(".original-card a[download]")) handleDownloadClick(event);
-  });
-  els.pagePrev.addEventListener("click", () => viewer.prev());
-  els.pageNext.addEventListener("click", () => viewer.next());
-  els.zoomIn.addEventListener("click", () => viewer.zoomIn());
-  els.zoomOut.addEventListener("click", () => viewer.zoomOut());
+  $("page-prev").addEventListener("click", () => viewer.prev());
+  $("page-next").addEventListener("click", () => viewer.next());
+  $("zoom-in").addEventListener("click", () => viewer.zoomIn());
+  $("zoom-out").addEventListener("click", () => viewer.zoomOut());
+  window.addEventListener("popstate", syncFromUrl);
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       closePreview();
@@ -732,37 +743,28 @@ function bindEvents() {
       if (event.key === "ArrowRight") viewer.next();
       return;
     }
-    if (event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey) {
-      const tag = document.activeElement?.tagName;
-      if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
-        event.preventDefault();
-        currentSearchField().focus();
-      }
-    }
+    if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
+    event.preventDefault();
+    (view === "inicio" ? els.heroSearch : els.search).focus();
   });
 }
 
 async function init() {
   const response = await fetch(assetUrl("data/catalog_web.json"));
-  if (!response.ok) throw new Error("Não foi possível carregar o catálogo.");
+  if (!response.ok) throw new Error(`Catálogo: HTTP ${response.status}`);
   const payload = await response.json();
-  catalog = (payload.items ?? []).map((item) => ({
-    ...item,
-    _searchBlob: buildSearchBlob(item),
-  }));
-  updatePlaceholders();
-  populateFacets();
-  renderHomepage();
+  catalog = payload.items.map((item) => ({ ...item, _searchBlob: buildSearchBlob(item) }));
+  vocabulary = buildVocabulary(catalog);
+  renderHome();
+  buildFacets();
+  syncLayout();
   bindEvents();
-  applyFilters();
-  const parsed = parseLocationHash(location.hash);
-  if (parsed.view) setView(parsed.view, { updateHistory: true, replace: true });
-  else setView("inicio", { updateHistory: !parsed.docId, replace: true });
-  if (parsed.docId) syncFromUrl();
+  setView("inicio");
+  syncFromUrl();
 }
 
 init().catch((error) => {
   console.error(error);
-  els.resultCount.textContent = "";
-  els.list.innerHTML = `<p class="empty-state">Não foi possível carregar o catálogo. Verifique a ligação e recarregue a página.</p>`;
+  els.heroStats.textContent = "Não foi possível carregar o catálogo. Verifique a ligação e recarregue a página.";
 });
