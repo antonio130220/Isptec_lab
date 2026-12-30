@@ -4,6 +4,7 @@ import { AREAS, areaKey } from "./areas.js";
 import { diagram } from "./diagrams.js";
 import { createDocumentViewer } from "./doc-viewer.js";
 import { DEFAULT_FILTERS, hashForDoc, hashForFilters, parseFilters, parseLocationHash } from "./nav.js";
+import { downloadFromUrl, resolveDocUrl } from "./docs-url.js";
 import { downloadFilename, downloadLabel, formatBadge, previewMode } from "./preview.js";
 import {
   buildSearchBlob,
@@ -116,6 +117,21 @@ function assetUrl(path) {
   return `${import.meta.env.BASE_URL}${String(path).replace(/^\/+/, "")}`;
 }
 
+function documentUrl(item) {
+  return resolveDocUrl(item?.web_file);
+}
+
+async function handleDownloadClick(event) {
+  const link = event.target.closest("a[download]");
+  if (!link) return;
+  const url = link.getAttribute("href");
+  const filename = link.getAttribute("download") || "";
+  if (!url) return;
+  event.preventDefault();
+  event.stopPropagation();
+  await downloadFromUrl(url, filename);
+}
+
 function coverUrl(item) {
   return previewMode(item) === "original" ? "" : assetUrl(`thumbs/${item.id}.webp`);
 }
@@ -179,7 +195,7 @@ function documentCard(item) {
         <h3 class="doc-title"><button type="button" data-preview="${id}">${title}</button></h3>
         <p class="doc-meta">${escapeHtml(details.join(", "))}</p>
       </div>
-      <a class="doc-download" href="${escapeHtml(assetUrl(item.web_file))}" download="${escapeHtml(downloadFilename(item))}" aria-label="Descarregar ${title}">
+      <a class="doc-download" href="${escapeHtml(documentUrl(item))}" download="${escapeHtml(downloadFilename(item))}" aria-label="Descarregar ${title}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m-6-6 6 6 6-6M5 20h14" /></svg>
       </a>
     </article>
@@ -586,7 +602,7 @@ function showPreview(id) {
     lastFocus = document.activeElement;
     savedScroll = window.scrollY;
   }
-  const url = assetUrl(item.web_file);
+  const url = documentUrl(item);
   const cover = coverUrl(item);
   els.previewRoot.className = `preview a-${areaKey(item.subject)}`;
   els.previewTitle.textContent = item.title;
@@ -629,6 +645,10 @@ function hidePreview() {
 /* Eventos */
 
 function onDocumentClick(event) {
+  if (event.target.closest("a[download]")) {
+    handleDownloadClick(event);
+    return;
+  }
   if (event.metaKey || event.ctrlKey || event.shiftKey) return;
   const nav = event.target.closest("[data-nav]");
   const internal = event.target.closest('a[href^="#arquivo"]');
