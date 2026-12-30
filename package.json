@@ -14,6 +14,7 @@
     "pdfjs-dist": "^4.10.38"
   },
   "devDependencies": {
+    "@fontsource-variable/archivo": "^6.0.1",
     "vite": "^6.0.7"
   }
 }
